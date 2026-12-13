@@ -9,8 +9,15 @@ for d in ('preview','work','final'):Path(d).mkdir(exist_ok=True)
 os.environ['TMP']=os.environ['TEMP']=str(ROOT/'work')
 STEM='Shanghai'
 W=3840;fps=30
+@lru_cache(None)
 def cn(face):
-    return skia.Typeface.MakeFromFile('C:/Windows/Fonts/'+face)
+    key='SH_FONT_CN' if face=='STZHONGS.TTF' else 'SH_FONT_EN'
+    folder=Path(os.environ.get('WINDIR','C:/Windows'))/'Fonts'
+    path=Path(os.environ[key]) if os.getenv(key) else folder/face
+    font=skia.Typeface.MakeFromFile(str(path)) if path.is_file() else None
+    if font is None:
+        raise RuntimeError(f'Cannot load {path}. Set {key} to a readable font file.')
+    return font
 @lru_cache(8)
 def title(main,eng,large):
     w,h=(3000,750) if large else (1360,340)
@@ -99,7 +106,7 @@ def combine(w,rate):
     playlist=Path('work/edl.txt')
     playlist.write_text(''.join("file '%d_%d_%02d.mp4'\n"%(w,rate,i) for i in range(1,31)))
     name=f'final/{STEM}-{w}x{w*9//16}.mp4'
-    subprocess.run(['ffmpeg','-y','-loglevel','error','-f','concat','-safe','0','-i',str(playlist),'-i','soundtrack.wav','-map','0:v','-map','1:a','-c:v','copy','-c:a','aac','-b:a','320k','-metadata','title=上海·万象流转 | Shanghai · A World in Motion','-movflags','+faststart',name],check=True)
+    subprocess.run(['ffmpeg','-y','-loglevel','error','-f','concat','-safe','0','-i',playlist.as_posix(),'-i','soundtrack.wav','-map','0:v','-map','1:a','-c:v','copy','-c:a','aac','-b:a','320k','-metadata','title=上海·万象流转 | Shanghai · A World in Motion','-movflags','+faststart',name],check=True)
 if __name__=='__main__':
     par=argparse.ArgumentParser()
     par.add_argument('shots',nargs='*',type=int)

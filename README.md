@@ -29,9 +29,9 @@
 
 ## 制作方法和边界
 
-依据剧本第二稿制作。Python 生成图形、几何、材质、动效、镜头、光影、字幕、音乐与环境声，Skia / OpenGL 离屏渲染，NumPy、OpenCV 完成曲面倒影重映射与后期，SciPy 合成音轨，FFmpeg 编码。没有使用实拍画面、网络图像、生成式图片、外部三维模型、音乐片段或录制音效。画面文字使用 Windows 字体。
+依据剧本第二稿制作。Python 生成图形、几何、材质、动效、镜头、光影、字幕、音乐与环境声，Skia / OpenGL 离屏渲染，NumPy、OpenCV 完成曲面倒影重映射与后期，SciPy 合成音轨，FFmpeg 编码。没有使用实拍画面、网络图像、生成式图片、外部三维模型、音乐片段或录制音效。
 
-成片采用电影插画风。镜头主要依靠分层视差、透视投影、轮廓动画与部分三维曲面计算实现。水纹、运动与光照是视觉近似。场景顺序、楼宇间距、鸟群规模和地标相对高度按构图调整，不能作为地图、实测航拍或物理模拟数据。与文字方案相比，个别手势、人物细节及远景调度做了简化。未使用 Blender，也没有修改 py313 环境。
+成片采用电影插画风。镜头主要依靠分层视差、透视投影、轮廓动画与部分三维曲面计算实现。水纹、运动与光照是视觉近似。场景顺序、楼宇间距、鸟群规模和地标相对高度按构图调整，不能作为地图、实测航拍或物理模拟数据。与文字方案相比，个别手势、人物细节及远景调度做了简化。未使用 Blender，字体由运行环境提供。
 
 ## 项目文件
 
@@ -41,46 +41,88 @@
 - landscape.py 处理 06–12 镜，culture.py 处理 03、05、13–18 镜。future.py 处理 25–28 镜。
 - score.py 合成两条音轨。make.py 输出分镜、标题与调色并拼接，share.py 缩制分享版，cover.py 输出封面。
 - check.py 抽取指定时间点的画面，verify.py 通过 FFmpeg 全片解码并检查帧数、时长、画面变化与暗帧。
-- lib 存放本机使用的项目内依赖。work 存放镜头视频、检查结果及过程文件，preview 存放逐镜抽帧。根目录 music.wav 与 soundtrack.wav 供重新拼接，final 中各有一份同内容副本。
+- `work/` 保存分镜视频、检查报告和过程文件，`preview/` 保存逐镜预览。根目录的 `music.wav` 和 `soundtrack.wav` 分别是配乐与完整混音，拼接时使用后者。
+- `pack.py` 将两条音轨和说明复制到 `final/`，打包源码并生成 SHA-256 校验清单。
 
 ## 在本机重制
 
-在 Windows PowerShell 切换到本项目目录。实测使用 D 盘 Miniconda 主环境 Python 3.14、系统 FFmpeg 与 FFprobe、OpenGL、STZHONGS.TTF 和 BASKVILL.TTF。项目自带的本地 lib 针对本机 Windows x64、CPython 3.14。重制会覆盖同名生成结果。分镜时间变动时，需同步修改 frame.py 的 lengths、make.py 的 labels 和 score.py 的秒点。
+从仓库克隆或解压源码包后，在包含 `requirements.txt` 的项目根目录打开终端。以下命令使用 Windows PowerShell，已在 Windows x64 和 CPython 3.14 上验证。重制会覆盖同名输出，请先备份需要保留的版本。
+
+### 1. 准备环境
+
+安装 64 位 Python 3.14 和包含 `libx264`、`aac` 编码器的 FFmpeg，将 `ffmpeg` 和 `ffprobe` 加入 PATH。建议在项目内创建虚拟环境，避免修改系统或 Conda 环境中的依赖。旧版项目若有 `lib/`，请先将它移出项目，`ink.py` 会优先加载其中的包。
 
 ```powershell
-Set-Location -LiteralPath 'E:\work\misc\Shanghai'
-$env:TEMP = $PWD.Path
-$env:TMP = $PWD.Path
-$env:PYTHONDONTWRITEBYTECODE = '1'
-python -B score.py
-python -B make.py --jobs 4
-python -B share.py
-python -B cover.py
-Copy-Item -LiteralPath music.wav -Destination final\Music.wav
-Copy-Item -LiteralPath soundtrack.wav -Destination final\Soundtrack.wav
-python -B verify.py
+python --version
+ffmpeg -version
+ffprobe -version
+python -m venv .venv
+$py = '.\.venv\Scripts\python.exe'
+& $py -m pip install -r requirements.txt
+& $py -m pip check
 ```
 
-仅更改一镜时，例如渡船让位，可复用其余 29 段缓存。
+后续命令沿用同一终端。重新打开终端时，重新设置 `$py` 和下文用到的环境变量即可。
+
+### 2. 检查字体和渲染方式
+
+字幕和封面默认读取 Windows 字体目录中的 `STZHONGS.TTF`（中文）和 `BASKVILL.TTF`（英文）。源码包不附带字体。缺少哪种字体，就用对应变量指定有权使用、覆盖所需字符的字体文件。例如，系统已安装 Georgia 时，可以用它替换英文字体。
 
 ```powershell
-python -B make.py 22 --jobs 1
-python -B make.py --assemble
-python -B share.py
-python -B verify.py
+$env:SH_FONT_EN = "$env:WINDIR\Fonts\georgia.ttf"
+# 如需替换中文字体，将下面的路径改为实际文件并取消注释
+# $env:SH_FONT_CN = 'C:\fonts\Chinese.ttf'
 ```
 
-指定片中两个时刻，快速看构图。参数依次为镜号和镜内归一化时间。
+先抽取带地名和片名的两帧，打开 `work/shot02.jpg` 和 `work/shot30.jpg` 检查字体、间距和画面。
 
 ```powershell
-python -B check.py ferry 22 0.9 23 0.2
+& $py make.py 2 30 --still 0.6 --width 960
 ```
 
-若另行解压源码，先设置上面的 TEMP 和 TMP，在干净的同版本 Python 环境执行以下命令。项目中的 ink.py 自动读取 lib。系统需要另外提供 FFmpeg、FFprobe 和上述字体。若显卡不支持 OpenGL，可先执行 `$env:SH_CPU='1'`，软件渲染耗时会增加。
+默认通过 GLFW 创建 OpenGL 上下文。如果初始化失败，在当前终端执行 `$env:SH_CPU = '1'` 后重试，后续分镜也会使用 CPU 渲染。切回 OpenGL 时执行 `Remove-Item Env:SH_CPU`。
+
+### 3. 生成并校验交付件
+
+按顺序执行，每一步成功后再继续。`--jobs` 控制同时渲染的镜头数，每个进程都需要内存和显存。如果出现 `Insufficient memory`，可降至 1，并按下一节的方法续做。
 
 ```powershell
-python -B -m pip install --target lib --no-cache-dir -r requirements.txt
+& $py score.py
+& $py make.py --jobs 2
+& $py share.py
+& $py cover.py
+& $py verify.py
+& $py pack.py
 ```
 
-固定的随机种子使主要画面与声音可以复现。显卡、字体、驱动及 FFmpeg 版本变化可能导致像素和编码结果有轻微差异。
+`make.py` 默认渲染全部 30 镜并合成 UHD 正片，`share.py` 从正片缩制 1080p 版。`verify.py` 对两版视频做全片解码，检查帧数、时长和音轨参数，在 `work/` 下输出 `qa-*.json` 和 `contact-*.jpg`，可用于复查暗帧、运动变化和逐镜构图。
+
+最终文件见 `final/`。除上方「直接播放」列出的文件外，还包括 `README.md` 和 `SHA256SUMS.txt`。修改交付文件后应重新运行 `pack.py` 更新校验清单。随机种子固定，但字体、驱动、渲染方式和编码器版本可能影响画面或文件哈希。
+
+### 4. 中断续做、预览与局部重做
+
+如果默认规格的渲染中断，且源码、字体和渲染设置均未变化，可复用本次已完成的镜头。以下命令只补渲缺失的片段，忽略未完成的 `.part.mp4`。确认补渲成功后执行 `& $py make.py --assemble`，再从第 3 步的 `share.py` 继续。
+
+```powershell
+$missing = @(1..30 | Where-Object { -not (Test-Path ('work/3840_30_{0:d2}.mp4' -f $_)) })
+if ($missing.Count) { & $py make.py @missing --jobs 1 }
+```
+
+快速比较两个时刻时，依次传入输出名和若干组「镜号、镜内进度（0–1）」。以下命令生成 `work/ferry.jpg`。
+
+```powershell
+& $py check.py ferry 22 0.9 23 0.2
+```
+
+若只改了第 22 镜，且 `work/` 中保留着相同分辨率、帧率的其余 29 段视频，根目录仍有完整混音，可单独渲染再拼接。
+
+```powershell
+& $py make.py 22 --jobs 1
+& $py make.py --assemble
+& $py share.py
+& $py verify.py
+& $py pack.py
+```
+
+若修改了封面所用的图形或字体，打包前也要重跑 `cover.py`。调整镜头时长时，请同步检查 `frame.py` 的 `lengths`、`make.py` 的 `labels` 和 `score.py` 的配乐时间点，再完整重制。
 
