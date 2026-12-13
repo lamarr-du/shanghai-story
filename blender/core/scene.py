@@ -56,22 +56,22 @@ PROFILES: dict[str, RenderProfile] = {
         name="preview",
         width=1920,
         height=1080,
-        cycles_samples=48,
-        eevee_samples=32,
+        cycles_samples=36,
+        eevee_samples=24,
         color_depth="8",
         use_denoising=True,
-        adaptive_threshold=0.02,
+        adaptive_threshold=0.025,
         motion_blur=True,
     ),
     "final": RenderProfile(
         name="final",
         width=3840,
         height=2160,
-        cycles_samples=72,
-        eevee_samples=48,
-        color_depth="16",
+        cycles_samples=64,
+        eevee_samples=36,
+        color_depth="8",
         use_denoising=True,
-        adaptive_threshold=0.015,
+        adaptive_threshold=0.02,
         motion_blur=True,
     ),
 }
@@ -218,8 +218,11 @@ def init_scene(
         scene.cycles.use_adaptive_sampling = True
         scene.cycles.adaptive_threshold = prof.adaptive_threshold
         scene.cycles.use_denoising = prof.use_denoising
-        scene.cycles.denoiser = "OPENIMAGEDENOISE"
+        scene.cycles.denoiser = "OPTIX" if used_dev.startswith("OPTIX") else "OPENIMAGEDENOISE"
         scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+        scene.render.use_persistent_data = True
+        if hasattr(scene.cycles, "use_auto_tile"):
+            scene.cycles.use_auto_tile = prof.width > 2560
         scene.cycles.max_bounces = 8
         scene.cycles.diffuse_bounces = 3
         scene.cycles.glossy_bounces = 4

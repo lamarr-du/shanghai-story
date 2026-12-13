@@ -9,12 +9,12 @@
 
 | 文件 | 用途 |
 | --- | --- |
-| final/Shanghai-3840x2160.mp4 | 原生 UHD 3840 × 2160 正片，建议本地大屏观看 |
-| final/Shanghai-1920x1080.mp4 | 1920 × 1080 分享版，由 UHD 版缩制 |
-| final/Cover.jpg | 3840 × 2160 横版封面，使用成片中的程序化几何重新构图 |
+| final/Shanghai-3840x2160.mp4 | UHD 3840 × 2160 正片，建议本地大屏观看 |
+| final/Shanghai-1920x1080.mp4 | 1920 × 1080 分享版，保留原音轨 |
+| final/Cover.jpg | 3840 × 2160 横版封面，由 Blender Cycles 4K 英雄帧与衬线片名合成 |
 | final/Music.wav | 原创配乐《叮，叮》，不含拟音 |
 | final/Soundtrack.wav | 原创配乐与声音设计的完整混音 |
-| final/Shanghai-source.zip | 本片生成脚本、依赖清单、剧本和说明，系统字体与库文件另备 |
+| final/Shanghai-source.zip | 本片生成脚本（含 Blender 3D 管线、后期合成、配乐）、依赖清单、剧本和说明 |
 
 两版均为 30 fps 恒定帧率、3,600 帧、H.264 / BT.709 / 8 位 4:2:0。音频为 AAC 立体声，48 kHz，目标码率 320 kb/s。独立音频为 48 kHz、双声道、16 位 PCM。字幕随画面渲染，无需加载字幕文件。
 
@@ -27,102 +27,72 @@
 - **01:28–01:52**　江上的陆家嘴、螺旋引桥、天文馆与夜景。城市的轮廓顺着四音主题展开。
 - **01:52–02:00**　回到开场。第 114.5 秒听到远方的车铃，近处两声回答，片名随之出现。
 
-## 制作方法和边界
+## 制作方法与架构
 
-依据剧本第二稿制作。Python 生成图形、几何、材质、动效、镜头、光影、字幕、音乐与环境声，Skia / OpenGL 离屏渲染，NumPy、OpenCV 完成曲面倒影重映射与后期，SciPy 合成音轨，FFmpeg 编码。没有使用实拍画面、网络图像、生成式图片、外部三维模型、音乐片段或录制音效。
+依据剧本第二稿，全面升级为 **Python 驱动 Blender 4.5 LTS (`bpy`) 三维程序化动画管线**：
 
-成片采用电影插画风。镜头主要依靠分层视差、透视投影、轮廓动画与部分三维曲面计算实现。水纹、运动与光照是视觉近似。场景顺序、楼宇间距、鸟群规模和地标相对高度按构图调整，不能作为地图、实测航拍或物理模拟数据。与文字方案相比，个别手势、人物细节及远景调度做了简化。未使用 Blender，字体由运行环境提供。
+- **全程序化三维建景与材质**：不依赖任何实拍画面、网络图像、生成式图片或外部商业模型。所有场景建筑、地标（武康大楼、法华塔、放生桥、天马射电望远镜、外白渡桥、南浦螺旋引桥、陆家嘴三件套与东方明珠、上海天文馆、杨浦大桥）、自然生态（贝塞尔曲线白鹭、Geometry Nodes 420 只崇明东滩鸟群、水杉与芦苇）、文化道具（七宝半透皮影幕与联动鸟偶、缝纫机压脚微距、红线橱窗）均由 Python 脚本程序化生成，并在 `blender/core/materials.py` 中统一管理 PBR 材质节点。
+- **统一电影色彩与混合渲染**：全片 30 镜统一采用 **AgX (`AgX - Medium High Contrast`)** 色彩管理与 180° 物理运动模糊；其中 9 个强反射/折射/微距/江面夜景英雄镜头（01、03、05、16、17、23、27、28、29）采用 **Cycles 路径追踪（支持 OptiX GPU 硬件光追与 AI 降噪）**，其余 21 镜采用 **EEVEE Next**，并保持 1 镜 1 子进程隔离以杜绝显存泄漏。
+- **声学合成与后期精修**：`score.py` 通过 SciPy 合成全片配乐与拟音，具备包络联动动态低通滤波器、分幕三级物理空间混响（弄堂/爵士廊/江面）以及 01:20–01:27.5 蓄力低谷；`post/composite.py` 完成分幕调色、轻量 35mm 胶片质感、无底黑条衬线字幕叠加、起止黑场渐入渐出与 FFmpeg H.264 BT.709 封装。
+
+> 场景顺序、楼宇间距、鸟群规模与地标相对高度按电影构图与匹配剪辑节奏做了艺术化调整，不作为测绘或地理比例依据。仓库同时保留早期 Skia 2D 原型脚本供对照参考。
 
 ## 项目文件
 
-- 剧本.md 保留获准制作的文字方案，所列技术设想与分镜是创作参考，实际实现以本说明和代码为准。
-- ink.py、frame.py 处理绘制工具、渲染上下文、镜头时间与分发。
-- street.py、bike.py、city.py、shanghai.py 处理街景、自行车、外滩、陆家嘴、过江和片尾。
-- landscape.py 处理 06–12 镜，culture.py 处理 03、05、13–18 镜。future.py 处理 25–28 镜。
-- score.py 合成两条音轨。make.py 输出分镜、标题与调色并拼接，share.py 缩制分享版，cover.py 输出封面。
-- check.py 抽取指定时间点的画面，verify.py 通过 FFmpeg 全片解码并检查帧数、时长、画面变化与暗帧。
-- `work/` 保存分镜视频、检查报告和过程文件，`preview/` 保存逐镜预览。根目录的 `music.wav` 和 `soundtrack.wav` 分别是配乐与完整混音，拼接时使用后者。
-- `pack.py` 将两条音轨和说明复制到 `final/`，打包源码并生成 SHA-256 校验清单。
+- `剧本.md`：获准制作的完整文字分镜与音画设计方案。
+- `blender/core/`：统一渲染底座，含 `scene.py`（时长表、AgX、Cycles/EEVEE 档位）、`camera.py`（镜头路径与真实景深）、`materials.py`（全片 PBR 材质库）、`lighting.py`（六幕时辰天光与体积雾）、`matchcut.py`（屏幕空间锚点追踪）。
+- `blender/assets/`：可复用程序化三维资产，含 `bike_rider.py`、`landmarks.py`、`nature.py`、`props_culture.py`。
+- `blender/shots/`：全片 6 幕 30 镜构建脚本（`act1_lane.py` 至 `act6_loop.py`）。
+- `blender/render_shot.py`：单镜进程隔离渲染调度器，支持 `--profile`（`draft`/`preview`/`final`）、`--engine`、`--device`、`--stills`、`--step`、`--resume`。
+- `blender/remote_render.py`：远程 Linux GPU 服务器同步、基准测试、隔离目录渲染与帧拉取控制器。
+- `post/composite.py`：帧序列后期调色、字幕、封面生成（`--cover`）及 FFmpeg H.264 + AAC 封装。
+- `score.py`：合成 `music.wav`（纯配乐）与 `soundtrack.wav`（完整混音）。
+- `share.py`：由 4K 正片缩制 1080p 分享版。
+- `verify.py`：通过 FFmpeg 全片解码核验帧数、时长、音轨参数、暗帧与镜内运动变化，并输出 `work/qa-*.json` 与 `work/contact-*.jpg`。
+- `pack.py`：同步音轨与说明到 `final/`，打包全部源码并生成 `SHA256SUMS.txt`。
 
 ## 在本机重制
 
-从仓库克隆或解压源码包后，在包含 `requirements.txt` 的项目根目录打开终端。以下命令使用 Windows PowerShell，已在 Windows x64 和 CPython 3.14 上验证。重制会覆盖同名输出，请先备份需要保留的版本。
-
-### 1. 准备环境
-
-安装 64 位 Python 3.14 和包含 `libx264`、`aac` 编码器的 FFmpeg，将 `ffmpeg` 和 `ffprobe` 加入 PATH。建议在项目内创建虚拟环境，避免修改系统或 Conda 环境中的依赖。旧版项目若有 `lib/`，请先将它移出项目，`ink.py` 会优先加载其中的包。
+建议使用 **Python 3.11（64 位）** 与包含 `libx264`、`aac` 的 FFmpeg，在项目根目录创建独立虚拟环境：
 
 ```powershell
-python --version
-ffmpeg -version
-ffprobe -version
-python -m venv .venv
-$py = '.\.venv\Scripts\python.exe'
-& $py -m pip install -r requirements.txt
-& $py -m pip check
+conda create -p .\.venv python=3.11 -y
+$py = '.\.venv\python.exe'
+& $py -m pip install bpy==4.5.17 numpy==1.26.4 scipy==1.17.1 opencv-python==4.11.0.86 skia-python==144.1
 ```
 
-后续命令沿用同一终端。重新打开终端时，重新设置 `$py` 和下文用到的环境变量即可。
-
-### 2. 检查字体和渲染方式
-
-字幕和封面默认读取 Windows 字体目录中的 `STZHONGS.TTF`（中文）和 `BASKVILL.TTF`（英文）。源码包不附带字体。缺少哪种字体，就用对应变量指定有权使用、覆盖所需字符的字体文件。例如，系统已安装 Georgia 时，可以用它替换英文字体。
-
-```powershell
-$env:SH_FONT_EN = "$env:WINDIR\Fonts\georgia.ttf"
-# 如需替换中文字体，将下面的路径改为实际文件并取消注释
-# $env:SH_FONT_CN = 'C:\fonts\Chinese.ttf'
-```
-
-先抽取带地名和片名的两帧，打开 `work/shot02.jpg` 和 `work/shot30.jpg` 检查字体、间距和画面。
-
-```powershell
-& $py make.py 2 30 --still 0.6 --width 960
-```
-
-默认通过 GLFW 创建 OpenGL 上下文。如果初始化失败，在当前终端执行 `$env:SH_CPU = '1'` 后重试，后续分镜也会使用 CPU 渲染。切回 OpenGL 时执行 `Remove-Item Env:SH_CPU`。
-
-### 3. 生成并校验交付件
-
-按顺序执行，每一步成功后再继续。`--jobs` 控制同时渲染的镜头数，每个进程都需要内存和显存。如果出现 `Insufficient memory`，可降至 1，并按下一节的方法续做。
+### 1. 合成音轨
 
 ```powershell
 & $py score.py
-& $py make.py --jobs 2
-& $py share.py
-& $py cover.py
+```
+
+### 2. 渲染三维帧序列
+
+```powershell
+# 快速抽帧检查关键构图（draft 960x540）
+& $py blender/render_shot.py 1 22 23 29 --profile draft --stills 0.5
+
+# 全片 30 镜完整渲染（支持中断续传 --resume）
+& $py blender/render_shot.py --profile preview --engine auto --device auto --resume
+```
+
+若使用远程 NVIDIA RTX 服务器加速渲染，请先通过环境变量（`SH_REMOTE_HOST`、`SH_REMOTE_BASE`）或在项目根目录创建已被 `.gitignore` 忽略的 `remote_render.local.json`（包含 `host` 与 `remote_base` 字段）配置连接信息，再运行 `blender/remote_render.py`：
+
+```powershell
+& $py blender/remote_render.py sync
+& $py blender/remote_render.py render --profile preview --engine auto --device optix --resume
+& $py blender/remote_render.py pull --profile preview
+```
+
+### 3. 合成、封面、校验与打包
+
+```powershell
+& $py post/composite.py --profile preview --width 3840 --crf 16 --preset medium --out final/Shanghai-3840x2160.mp4
+& $py post/composite.py --profile preview --width 1920 --crf 17 --preset medium --out final/Shanghai-1920x1080.mp4
+& $py post/composite.py --cover work/stills/final/shot23_f0095.png --out final/Cover.jpg
 & $py verify.py
 & $py pack.py
 ```
 
-`make.py` 默认渲染全部 30 镜并合成 UHD 正片，`share.py` 从正片缩制 1080p 版。`verify.py` 对两版视频做全片解码，检查帧数、时长和音轨参数，在 `work/` 下输出 `qa-*.json` 和 `contact-*.jpg`，可用于复查暗帧、运动变化和逐镜构图。
-
-最终文件见 `final/`。除上方「直接播放」列出的文件外，还包括 `README.md` 和 `SHA256SUMS.txt`。修改交付文件后应重新运行 `pack.py` 更新校验清单。随机种子固定，但字体、驱动、渲染方式和编码器版本可能影响画面或文件哈希。
-
-### 4. 中断续做、预览与局部重做
-
-如果默认规格的渲染中断，且源码、字体和渲染设置均未变化，可复用本次已完成的镜头。以下命令只补渲缺失的片段，忽略未完成的 `.part.mp4`。确认补渲成功后执行 `& $py make.py --assemble`，再从第 3 步的 `share.py` 继续。
-
-```powershell
-$missing = @(1..30 | Where-Object { -not (Test-Path ('work/3840_30_{0:d2}.mp4' -f $_)) })
-if ($missing.Count) { & $py make.py @missing --jobs 1 }
-```
-
-快速比较两个时刻时，依次传入输出名和若干组「镜号、镜内进度（0–1）」。以下命令生成 `work/ferry.jpg`。
-
-```powershell
-& $py check.py ferry 22 0.9 23 0.2
-```
-
-若只改了第 22 镜，且 `work/` 中保留着相同分辨率、帧率的其余 29 段视频，根目录仍有完整混音，可单独渲染再拼接。
-
-```powershell
-& $py make.py 22 --jobs 1
-& $py make.py --assemble
-& $py share.py
-& $py verify.py
-& $py pack.py
-```
-
-若修改了封面所用的图形或字体，打包前也要重跑 `cover.py`。调整镜头时长时，请同步检查 `frame.py` 的 `lengths`、`make.py` 的 `labels` 和 `score.py` 的配乐时间点，再完整重制。
-
+`verify.py` 会对 `final/` 下两版视频做全片解码核验，并在 `work/` 下生成 `qa-3840.json`、`qa-1920.json` 与 30 镜缩略图总览 `contact-3840.jpg`、`contact-1920.jpg`。

@@ -36,3 +36,9 @@ __pycache__/
 .pytest_cache/
 .vscode/
 .idea/
+
+# Local private configuration (remote render hosts, credentials, local paths)
+remote_render.local.json
+*.local.json
+.env
+.env.*

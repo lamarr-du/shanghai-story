@@ -50,6 +50,10 @@ def _render_single_shot_worker(args: argparse.Namespace) -> None:
             scene.cycles.samples = args.samples
         elif hasattr(scene.eevee, "taa_render_samples"):
             scene.eevee.taa_render_samples = args.samples
+    if args.denoiser is not None and scene.render.engine == "CYCLES":
+        scene.cycles.denoiser = args.denoiser
+    if args.color_depth is not None:
+        scene.render.image_settings.color_depth = args.color_depth
 
     builder = get_shot_builder(shot_num)
     builder(scene)
@@ -117,6 +121,10 @@ def _orchestrate(args: argparse.Namespace) -> None:
             cmd.append("--resume")
         if args.samples is not None:
             cmd += ["--samples", str(args.samples)]
+        if args.denoiser is not None:
+            cmd += ["--denoiser", args.denoiser]
+        if args.color_depth is not None:
+            cmd += ["--color-depth", args.color_depth]
         if args.frame_start is not None:
             cmd += ["--frame-start", str(args.frame_start)]
         if args.frame_end is not None:
@@ -141,6 +149,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--engine", choices=("auto", "eevee", "cycles"), default="auto")
     p.add_argument("--device", choices=("auto", "cpu", "cuda", "optix"), default="auto")
     p.add_argument("--samples", type=int, default=None, help="Override sample count")
+    p.add_argument("--denoiser", choices=("OPENIMAGEDENOISE", "OPTIX"), default=None, help="Override Cycles denoiser")
+    p.add_argument("--color-depth", choices=("8", "16"), default=None, help="Override PNG bit depth")
     p.add_argument("--stills", nargs="+", type=float, default=None, help="Fractions in [0, 1] to render as check stills")
     p.add_argument("--frame-start", type=int, default=None)
     p.add_argument("--frame-end", type=int, default=None)

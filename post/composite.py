@@ -179,7 +179,8 @@ def process_frame(
 ) -> np.ndarray:
     """Apply subtle per-act color polish, gentle film grain, typography, and exact opening/closing fade."""
     if img_bgr.shape[1] != width or img_bgr.shape[0] != height:
-        img = cv2.resize(img_bgr, (width, height), interpolation=cv2.INTER_AREA)
+        interp = cv2.INTER_LANCZOS4 if width > img_bgr.shape[1] else cv2.INTER_AREA
+        img = cv2.resize(img_bgr, (width, height), interpolation=interp)
     else:
         img = img_bgr.copy()
 
@@ -333,6 +334,45 @@ def build_stills_contact_sheet(stills_dir: Path, out_jpg: Path, tile_w: int = 38
     print(f"[contact] wrote {out_jpg} ({sheet.shape[1]}x{sheet.shape[0]})", flush=True)
 
 
+def build_cover_from_frame(frame_png: Path, out_jpg: Path, small_jpg: Path | None = None) -> None:
+    """Create a 3840x2160 cinema cover JPEG from a Blender hero frame + clean serif title card."""
+    raw = cv2.imread(str(frame_png), cv2.IMREAD_UNCHANGED)
+    if raw is None:
+        raise FileNotFoundError(f"Could not read cover base frame: {frame_png}")
+    if raw.ndim == 3 and raw.shape[2] == 4:
+        raw = raw[:, :, :3]
+    if raw.dtype == np.uint16:
+        raw = np.uint8(np.clip(raw.astype(np.float32) * (255.0 / 65535.0) + 0.5, 0, 255))
+    img = cv2.resize(raw, (3840, 2160), interpolation=cv2.INTER_LANCZOS4)
+
+    # Subtle Act V midnight harmony + gentle vignette/grain
+    f_img = img.astype(np.float32)
+    f_img[:, :, 0] *= 1.02
+    img = np.clip(f_img, 0, 255).astype(np.uint8)
+    vign, noise = _finish_buffers(3840, 2160)
+    cv2.multiply(img, vign, dst=img, scale=1.0 / 255.0)
+    grain = cv2.cvtColor(noise[:2160, :3840], cv2.COLOR_GRAY2BGR)
+    cv2.addWeighted(img, 1.0, grain, 1.0, -6.0, dst=img)
+
+    # Composite 4K serif main title in upper calm sky band
+    tx = _render_title_bitmap("上海·万象流转", "SHANGHAI · A WORLD IN MOTION", True)
+    sub = skia.Surface(3840, 2160)
+    c = sub.getCanvas()
+    c.clear(0)
+    c.drawImage(tx, 420.0, 110.0, skia.SamplingOptions(skia.FilterMode.kLinear), skia.Paint(Alphaf=0.96))
+    layer = np.asarray(sub.makeImageSnapshot())
+    inv_a = 255 - layer[:, :, 3]
+    cv2.multiply(img, cv2.cvtColor(inv_a, cv2.COLOR_GRAY2BGR), scale=1.0 / 255.0, dst=img)
+    cv2.add(img, cv2.cvtColor(layer, cv2.COLOR_BGRA2BGR), dst=img)
+
+    out_jpg.parent.mkdir(parents=True, exist_ok=True)
+    cv2.imwrite(str(out_jpg), img, [cv2.IMWRITE_JPEG_QUALITY, 96])
+    print(f"[cover] wrote {out_jpg} (3840x2160)", flush=True)
+    if small_jpg is not None:
+        small_jpg.parent.mkdir(parents=True, exist_ok=True)
+        cv2.imwrite(str(small_jpg), cv2.resize(img, (1088, 612), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_JPEG_QUALITY, 94])
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description="Composite Blender PNG frames + typography + audio into MP4.")
     p.add_argument("--profile", choices=("draft", "preview", "final"), default="preview")
@@ -344,7 +384,13 @@ def main() -> None:
     p.add_argument("--preset", type=str, default="fast")
     p.add_argument("--allow-sparse", action="store_true", help="Hold nearest rendered frame for sparse rough-cut assembly")
     p.add_argument("--stills-contact", type=str, default=None, help="Build 30-shot contact sheet from stills folder")
+    p.add_argument("--cover", type=str, default=None, help="Build 3840x2160 Cover.jpg from a hero PNG frame")
     args = p.parse_args()
+
+    if args.cover:
+        out_p = Path(args.out) if args.out else (ROOT / "final" / "Cover.jpg")
+        build_cover_from_frame(Path(args.cover), out_p, ROOT / "work" / "cover-small.jpg")
+        return
 
     if args.stills_contact:
         out_p = Path(args.out) if args.out else (ROOT / "work" / "contact-blender.jpg")

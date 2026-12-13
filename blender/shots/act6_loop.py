@@ -123,15 +123,15 @@ def build_bell_bund_scene(scene: bpy.types.Scene, is_opening_shot01: bool) -> bp
     # 7. Camera: shared sightline direction, macro crop in Shot 01 vs wider reveal in Shot 29
     bell_origin = bell_root.matrix_world.translation.copy()
     if is_opening_shot01:
-        # 100mm macro, f/8.0: tightly cropped INSIDE the chrome bell dome (edges & bar outside frame!)
-        # Aimed directly at the lower-middle curved reflection band where Customs House clocktower,
-        # flanking golden Bund facades, shimmering river ripples & crescent scratch align crisply!
+        # 155mm macro, f/8.0: tightly cropped INSIDE the chrome bell dome (edges & bar outside frame!)
+        # Placed 15cm back so the sweeping grey sleeve (Y=-0.068, radius ~4.5cm) passes cleanly in front
+        # of the lens without ever intersecting the camera near plane!
         aim_pt = bell_origin + Vector((0.002, 0.0, 0.010))
-        cam_loc_start = aim_pt + Vector((0.0, -0.095, 0.002))
-        cam_loc_end = aim_pt + Vector((0.0008, -0.092, 0.002))
+        cam_loc_start = aim_pt + Vector((0.0, -0.150, 0.002))
+        cam_loc_end = aim_pt + Vector((0.0008, -0.146, 0.002))
         cam, focus = create_cinema_camera(
             name="Cam_Shot01",
-            lens_mm=100.0,
+            lens_mm=155.0,
             location=cam_loc_start,
             target=aim_pt,
             fstop=8.0,
@@ -170,10 +170,17 @@ def build_bell_bund_scene(scene: bpy.types.Scene, is_opening_shot01: bool) -> bp
 
     if is_opening_shot01:
         # Shot 01: Frames 1-58 clear reflection; Frames 58-90 grey sleeve sweeps right-to-left
-        # directly across lens to form a natural physical dark cloth wipe transition to Shot 02!
-        p_wait = bell_origin + Vector((0.36, -0.056, 0.014))
-        p_mid = bell_origin + Vector((0.04, -0.052, 0.012))
-        p_cover = bell_origin + Vector((-0.09, -0.050, 0.010))
+        # directly across lens to form a natural physical grey-cotton wipe transition to Shot 02!
+        # Subtle non-glossy fill ensures the close-up grey sleeve reads as tactile cloth rather than pure black.
+        wipe_fill = add_light(
+            "SleeveWipeFill", "AREA",
+            location=(0.04, -0.35, 1.18), rotation_deg=(82.0, 0.0, 6.0),
+            energy=3.5, color_hex="#B8C4CC", size=0.55,
+        )
+        wipe_fill.visible_glossy = False
+        p_wait = bell_origin + Vector((0.36, -0.072, 0.014))
+        p_mid = bell_origin + Vector((0.04, -0.068, 0.012))
+        p_cover = bell_origin + Vector((-0.09, -0.066, 0.010))
         arm_root.rotation_euler = (math.radians(8.0), math.radians(-12.0), math.radians(175.0))
         keyframe_transform(arm_root, 1, location=p_wait)
         keyframe_transform(arm_root, 58, location=p_wait)

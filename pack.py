@@ -9,7 +9,17 @@ base.mkdir(exist_ok=True)
 for a,b in [('music.wav','Music.wav'),('soundtrack.wav','Soundtrack.wav'),('README.md','README.md')]:
     copyfile(a,base/b)
     assert Path(a).read_bytes()==(base/b).read_bytes()
-src=['bike.py','city.py','cover.py','culture.py','frame.py','future.py','ink.py','landscape.py','make.py','score.py','shanghai.py','street.py','check.py','share.py','verify.py','pack.py','requirements.txt','README.md','剧本.md']
+src = [
+    'bike.py', 'city.py', 'cover.py', 'culture.py', 'frame.py', 'future.py',
+    'ink.py', 'landscape.py', 'make.py', 'score.py', 'shanghai.py', 'street.py',
+    'check.py', 'share.py', 'verify.py', 'pack.py', 'requirements.txt',
+    'README.md', '剧本.md',
+]
+for pkg in ('blender', 'post'):
+    if Path(pkg).is_dir():
+        for p in sorted(Path(pkg).rglob('*.py')):
+            if '__pycache__' not in p.parts:
+                src.append(p.as_posix())
 with ZipFile(base/'Shanghai-source.zip','w',compression=ZIP_DEFLATED,compresslevel=9) as z:
     for name in src:
         if name.endswith('.py'):compile(Path(name).read_text(encoding='utf-8-sig'),name,'exec')
