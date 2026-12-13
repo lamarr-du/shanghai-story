@@ -713,3 +713,226 @@ def build_distant_ferry(
     _mesh_from_bm(f"{name}_Wake", bm_wk, m_wake, col, parent=root)
 
     return root
+
+
+def build_nanpu_spiral(
+    col: bpy.types.Collection | None = None,
+) -> dict[str, bpy.types.Object]:
+    """Build multi-level 3D helical Nanpu Bridge Puxi spiral viaduct & central green park (Shot 25).
+
+    Center of spiral sits right at (0, 0, Z) so overhead cameras align cleanly to NDC (0.5, 0.5)
+    for the Wheel (24) -> Spiral (25) -> Astronomy Oculus (26) triple Match Cut!
+    Returns dict with 'root' and analytic centerline helper info for placing traffic streams.
+    """
+    col = col or ensure_collection("NanpuBridge")
+    root = bpy.data.objects.new("NanpuSpiral_Root", None)
+    link_obj(root, col)
+
+    m_asphalt = mat_matte("#1C2532", roughness=0.72, name="Mat_NanpuAsphalt")
+    m_rail = mat_painted_metal("#4A5D73", roughness=0.45, metallic=0.65, name="Mat_NanpuGuardrail")
+    m_pillar = mat_matte("#273546", roughness=0.82, name="Mat_NanpuPillar")
+    m_park = mat_matte("#0E1D21", roughness=0.92, name="Mat_NanpuPark")
+    m_lamp = mat_emissive("#FFC97A", strength=12.0, name="Mat_NanpuLamp")
+    m_lane = mat_emissive("#9AB4CC", strength=0.65, base_hex="#B5C6D6", name="Mat_LaneMarking")
+
+    # Dark ground & central landscaped park circle
+    bm_g = bmesh.new()
+    bmesh.ops.create_grid(bm_g, x_segments=8, y_segments=8, size=180.0, matrix=Matrix.Translation((0, 0, -0.2)))
+    _mesh_from_bm("Nanpu_Ground", bm_g, mat_matte("#09131F", roughness=0.9, name="Mat_CityNightGround"), col, parent=root)
+
+    bm_pk = bmesh.new()
+    _add_cyl(bm_pk, (0, 0, 0.4), 34.0, 34.0, 0.8, segs=48)
+    rng = random.Random(2525)
+    for _ in range(75):
+        ang = rng.uniform(0, 2 * math.pi)
+        rr = rng.uniform(3.0, 30.0)
+        bmesh.ops.create_icosphere(
+            bm_pk, subdivisions=1, radius=rng.uniform(2.2, 4.2),
+            matrix=Matrix.Translation((rr * math.cos(ang), rr * math.sin(ang), 2.5)) @ Matrix.Diagonal((1.0, 1.0, 0.65, 1.0)),
+        )
+    _mesh_from_bm("Nanpu_CentralPark", bm_pk, m_park, col, parent=root, smooth=True)
+
+    def _sweep_deck(name_tag: str, pts: list[Vector], half_w: float, thickness: float = 1.6):
+        bm_d = bmesh.new()
+        bm_r = bmesh.new()
+        bm_m = bmesh.new()
+        bm_lp = bmesh.new()
+        bm_pl = bmesh.new()
+        prev_ring = None
+        for idx, p in enumerate(pts):
+            if idx < len(pts) - 1:
+                tan = (pts[idx + 1] - p).normalized()
+            else:
+                tan = (p - pts[idx - 1]).normalized()
+            side = Vector((-tan.y, tan.x, 0.0)).normalized()
+            up = Vector((0.0, 0.0, 1.0))
+            v_tl = bm_d.verts.new(p + side * half_w)
+            v_tr = bm_d.verts.new(p - side * half_w)
+            v_br = bm_d.verts.new(p - side * half_w - up * thickness)
+            v_bl = bm_d.verts.new(p + side * half_w - up * thickness)
+            ring = (v_tl, v_tr, v_br, v_bl)
+            if prev_ring is not None:
+                for k in range(4):
+                    nk = (k + 1) % 4
+                    bm_d.faces.new((prev_ring[k], prev_ring[nk], ring[nk], ring[k]))
+                # Guardrails along both edges
+                p_prev = pts[idx - 1]
+                for sgn in (-1.0, 1.0):
+                    a = p_prev + side * (sgn * (half_w - 0.3)) + up * 0.55
+                    b = p + side * (sgn * (half_w - 0.3)) + up * 0.55
+                    mid = (a + b) * 0.5
+                    seg = b - a
+                    mat_g = Matrix.Translation(mid) @ seg.to_track_quat("Z", "Y").to_matrix().to_4x4() @ Matrix.Diagonal((0.45, 0.9, seg.length * 1.04, 1.0))
+                    bmesh.ops.create_cube(bm_r, size=1.0, matrix=mat_g)
+                # Subtle dashed center lane line
+                if idx % 2 == 0:
+                    mid = (p_prev + p) * 0.5 + up * 0.08
+                    seg = p - p_prev
+                    mat_l = Matrix.Translation(mid) @ seg.to_track_quat("Z", "Y").to_matrix().to_4x4() @ Matrix.Diagonal((0.25, 0.06, seg.length * 0.65, 1.0))
+                    bmesh.ops.create_cube(bm_m, size=1.0, matrix=mat_l)
+            prev_ring = ring
+
+            # Support columns & warm viaduct streetlights every 8 segments
+            if idx % 8 == 0 and p.z > 2.0:
+                _add_cyl(bm_pl, (p.x, p.y, (p.z - thickness) * 0.5), 1.3, 1.1, p.z - thickness, segs=10)
+            if idx % 6 == 0:
+                lp_pos = p + side * (half_w - 0.4) + up * 4.5
+                bmesh.ops.create_icosphere(bm_lp, subdivisions=1, radius=0.45, matrix=Matrix.Translation(lp_pos))
+
+        bmesh.ops.recalc_face_normals(bm_d, faces=bm_d.faces)
+        _mesh_from_bm(f"Nanpu_{name_tag}_Deck", bm_d, m_asphalt, col, parent=root)
+        _mesh_from_bm(f"Nanpu_{name_tag}_Rail", bm_r, m_rail, col, parent=root)
+        _mesh_from_bm(f"Nanpu_{name_tag}_Lane", bm_m, m_lane, col, parent=root)
+        _mesh_from_bm(f"Nanpu_{name_tag}_Pillars", bm_pl, m_pillar, col, parent=root)
+        _mesh_from_bm(f"Nanpu_{name_tag}_Lamps", bm_lp, m_lamp, col, parent=root, smooth=True)
+
+    # Helical spiral 1 (ascending counter-clockwise 2.15 turns, R = 42m -> 52m, Z = 2m -> 34m, then exiting +X toward river!)
+    helix_pts: list[Vector] = []
+    n_h = 150
+    for i in range(n_h + 1):
+        u = i / n_h
+        if u <= 0.84:
+            v = u / 0.84
+            ang = v * (2.0 * math.pi * 1.95) - math.pi * 0.35
+            rad = 42.0 + 10.5 * v
+            z = 2.0 + 30.0 * v
+            helix_pts.append(Vector((rad * math.cos(ang), rad * math.sin(ang), z)))
+        else:
+            # Smooth tangent exit straight toward +X river bridge span
+            p_last = helix_pts[-1]
+            tan = (helix_pts[-1] - helix_pts[-2]).normalized()
+            step = (u - 0.84) / 0.16 * 120.0
+            helix_pts.append(p_last + Vector((tan.x, tan.y, 0.0)).normalized() * step + Vector((0, 0, step * 0.04)))
+    _sweep_deck("MainHelix", helix_pts, half_w=5.8)
+
+    # Outer secondary ring ramp (clockwise descending, R = 64m, Z = 24m -> 4m)
+    outer_pts: list[Vector] = []
+    for i in range(96):
+        v = i / 95.0
+        ang = -v * (2.0 * math.pi * 1.25) + math.pi * 0.4
+        rad = 64.0 + 4.0 * math.sin(v * math.pi)
+        z = 24.0 - 19.0 * v
+        outer_pts.append(Vector((rad * math.cos(ang), rad * math.sin(ang), z)))
+    _sweep_deck("OuterHelix", outer_pts, half_w=4.6)
+
+    # Ground radial approach avenue sweeping out toward river
+    ave_pts = [Vector((-140.0 + i * 7.5, -52.0, 0.3)) for i in range(40)]
+    _sweep_deck("GroundAve", ave_pts, half_w=6.5, thickness=0.5)
+
+    return {"root": root, "main_helix": helix_pts, "outer_helix": outer_pts}
+
+
+def build_astronomy_museum(
+    col: bpy.types.Collection | None = None,
+) -> bpy.types.Object:
+    """Build Shanghai Astronomy Museum's sweeping cantilevered silver oculus roof (Shot 26).
+
+    Oculus hole centered at (0, 0, 14.5m) with radius 9.2m, anchored to a bold sweeping sculptural
+    cantilever wing and curved glass museum curtain wall below (never a floating detached ring!).
+    """
+    col = col or ensure_collection("AstronomyMuseum")
+    root = bpy.data.objects.new("AstronomyMuseum_Root", None)
+    link_obj(root, col)
+
+    m_silver = mat_painted_metal("#DCE4EC", roughness=0.22, metallic=0.78, name="Mat_MuseumSilverCladding")
+    m_soffit = mat_painted_metal("#96A7BA", roughness=0.35, metallic=0.55, name="Mat_MuseumSoffit")
+    m_rim_glow = mat_emissive("#E8F2FF", strength=2.4, base_hex="#DCE9F7", roughness=0.18, name="Mat_OculusRimGlow")
+    m_glass = mat_painted_metal("#18304B", roughness=0.06, metallic=0.45, name="Mat_MuseumCurvedGlass")
+
+    # 1. Thick streamlined cantilevered roof shell with a crisp circular oculus cutout at (0, 0, 14.5)
+    # Constructed via polar rings extending asymmetrically from inner oculus R=9.2m out to a sweeping
+    # teardrop/ribbon cantilever (R_out = 16m on front-right, stretching out to 44m on back-left wing!)
+    bm_roof = bmesh.new()
+    n_ang = 72
+    r_in = 9.2
+    z_bot = 13.4
+    z_top = 15.8
+
+    in_bot, in_top, out_bot, out_top = [], [], [], []
+    for i in range(n_ang):
+        th = 2.0 * math.pi * i / n_ang
+        ct, st = math.cos(th), math.sin(th)
+        # Asymmetric sweeping architectural ribbon overhang (inspired by Thomas Wong's orbital curves!)
+        wing_extend = 1.0 + 0.85 * (0.5 + 0.5 * math.cos(th - math.radians(215.0))) ** 2.0
+        r_out = 15.8 * wing_extend
+        # Slight upward sculptural swoop along cantilever edge
+        z_edge = z_bot + 1.8 * math.sin(th - 0.6)
+        in_bot.append(bm_roof.verts.new((r_in * ct, r_in * st, z_bot)))
+        in_top.append(bm_roof.verts.new((r_in * ct, r_in * st, z_top)))
+        out_bot.append(bm_roof.verts.new((r_out * ct, r_out * st, z_edge)))
+        out_top.append(bm_roof.verts.new((r_out * ct, r_out * st, z_edge + 2.2)))
+
+    for i in range(n_ang):
+        ni = (i + 1) % n_ang
+        # Inner bevel wall of oculus
+        bm_roof.faces.new((in_bot[i], in_top[i], in_top[ni], in_bot[ni]))
+        # Soffit underside
+        bm_roof.faces.new((in_bot[i], in_bot[ni], out_bot[ni], out_bot[i]))
+        # Top roof shell
+        bm_roof.faces.new((in_top[i], out_top[i], out_top[ni], in_top[ni]))
+        # Outer curved fascia edge
+        bm_roof.faces.new((out_bot[i], out_bot[ni], out_top[ni], out_top[i]))
+    bmesh.ops.recalc_face_normals(bm_roof, faces=bm_roof.faces)
+    _mesh_from_bm("Museum_CantileverRoof", bm_roof, m_silver, col, parent=root, smooth=True)
+
+    # Subtle recessed architectural cove-light ring hugging the inner oculus bevel
+    bm_rim = bmesh.new()
+    for i in range(n_ang):
+        th0 = 2.0 * math.pi * i / n_ang
+        th1 = 2.0 * math.pi * ((i + 1) % n_ang) / n_ang
+        p0 = Vector(((r_in - 0.06) * math.cos(th0), (r_in - 0.06) * math.sin(th0), z_bot + 0.25))
+        p1 = Vector(((r_in - 0.06) * math.cos(th1), (r_in - 0.06) * math.sin(th1), z_bot + 0.25))
+        mid = (p0 + p1) * 0.5
+        seg = p1 - p0
+        mat_s = Matrix.Translation(mid) @ seg.to_track_quat("Z", "Y").to_matrix().to_4x4() @ Matrix.Diagonal((0.18, 0.22, seg.length * 1.05, 1.0))
+        bmesh.ops.create_cube(bm_rim, size=1.0, matrix=mat_s)
+    _mesh_from_bm("Museum_OculusCoveLight", bm_rim, m_rim_glow, col, parent=root, smooth=True)
+
+    # 2. Supporting curved glass drum / gallery facade & sculptural wing pier grounding the overhang
+    bm_gl = bmesh.new()
+    bm_pier = bmesh.new()
+    # Curved glass wall wrapping around the back-left arc (theta = 105..300 deg, R = 14.5m, Z = 0..14.5m)
+    arc_steps = 32
+    prev_pair = None
+    for i in range(arc_steps + 1):
+        th = math.radians(105.0 + i * (195.0 / arc_steps))
+        x, y = 14.2 * math.cos(th), 14.2 * math.sin(th)
+        v_b = bm_gl.verts.new((x, y, 0.0))
+        v_t = bm_gl.verts.new((x, y, 14.8))
+        if prev_pair is not None:
+            bm_gl.faces.new((prev_pair[0], v_b, v_t, prev_pair[1]))
+        prev_pair = (v_b, v_t)
+        if i % 4 == 0:
+            # Crisp vertical metallic curtain-wall mullion fin
+            _add_box(bm_pier, (x, y, 7.4), (0.35, 0.65, 14.8))
+    bmesh.ops.recalc_face_normals(bm_gl, faces=bm_gl.faces)
+    _mesh_from_bm("Museum_CurvedGlass", bm_gl, m_glass, col, parent=root, smooth=True)
+    _mesh_from_bm("Museum_Mullions", bm_pier, m_soffit, col, parent=root)
+
+    # Dark paved architectural plaza floor below
+    bm_fl = bmesh.new()
+    bmesh.ops.create_grid(bm_fl, x_segments=4, y_segments=4, size=80.0)
+    _mesh_from_bm("Museum_Plaza", bm_fl, mat_matte("#142233", roughness=0.45, name="Mat_MuseumPlaza"), col, parent=root)
+
+    return root
+
