@@ -7,6 +7,7 @@ import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
+from blender.assets.bike_rider import WHEEL_RADIUS, build_commuter_bike
 from blender.assets.landmarks import (
     build_astronomy_museum,
     build_bund_waterfront,
@@ -106,6 +107,89 @@ def build_shot_23(scene: bpy.types.Scene) -> bpy.types.Object:
     return cam
 
 
+def build_shot_24(scene: bpy.types.Scene) -> bpy.types.Object:
+    """Shot 24 (01:33-01:36, 3s / 90f, 65mm): 上岸，轮子又转了 — Front wheel rolling off ferry onto Pudong pier.
+
+    - Timed to score.py seams(94): front tire crosses Dongchang Rd pier gangplank seam at t=1.0s (frame 30),
+      rear tire at t=1.75s (frame 53).
+    - Warm shore lamp glints intermittently through the rotating 24 spokes.
+    - Final frames center the spinning circular front wheel rim cleanly near screen center (0.5, 0.5)
+      for the exact circular Match Cut into Nanpu Bridge's spiral circle in Shot 25!
+    """
+    setup_act_lighting(scene, act=5, enable_volume=False)
+    col = ensure_collection("DongchangPier")
+    n_frames = scene.frame_end  # 90
+
+    m_pier = mat_matte("#212C38", roughness=0.72, name="Mat_DongchangPier")
+    m_seam = mat_painted_metal("#D4983E", roughness=0.45, metallic=0.35, name="Mat_DongchangSeam")
+    m_lamp = mat_emissive("#FFD288", strength=16.0, name="Mat_PierShoreLamp")
+
+    # Pier apron + gangplank + glowing shore lamp positioned behind the spinning front wheel spokes!
+    bm_p = bmesh.new()
+    bmesh.ops.create_cube(bm_p, size=1.0, matrix=Matrix.Translation((2.0, 0.0, -0.15)) @ Matrix.Diagonal((16.0, 6.0, 0.3, 1)))
+    mp = bpy.data.meshes.new("DongchangPierSlab")
+    bm_p.to_mesh(mp)
+    bm_p.free()
+    op = bpy.data.objects.new("DongchangPierSlab", mp)
+    link_obj(op, col)
+    op.data.materials.append(m_pier)
+
+    bm_sm = bmesh.new()
+    bmesh.ops.create_cube(bm_sm, size=1.0, matrix=Matrix.Translation((0.0, 0.0, 0.014)) @ Matrix.Diagonal((0.28, 5.5, 0.028, 1)))
+    ms = bpy.data.meshes.new("DongchangSeam")
+    bm_sm.to_mesh(ms)
+    bm_sm.free()
+    os_ = bpy.data.objects.new("DongchangSeam", ms)
+    link_obj(os_, col)
+    os_.data.materials.append(m_seam)
+
+    # Warm shore lamp globe behind the spinning spokes (at Y = +3.6m)
+    bm_lp = bmesh.new()
+    bmesh.ops.create_icosphere(bm_lp, subdivisions=2, radius=0.22, matrix=Matrix.Translation((1.6, 3.6, 0.62)))
+    mlp = bpy.data.meshes.new("DongchangShoreLamp")
+    bm_lp.to_mesh(mlp)
+    bm_lp.free()
+    olp = bpy.data.objects.new("DongchangShoreLamp", mlp)
+    link_obj(olp, col)
+    olp.data.materials.append(m_lamp)
+
+    add_light("PierWheelKey", "AREA", location=(1.2, -1.8, 1.4), rotation_deg=(55, 0, 0), energy=55.0, color_hex="#FFD592", size=1.2)
+    add_light("PierSpokeBack", "POINT", location=(1.6, 2.2, 0.55), energy=90.0, color_hex="#FFE2A8", size=0.18)
+
+    # Hero dark-green bike rolling left-to-right (+X) off ferry onto steady Pudong pier!
+    speed = 1.06 / 0.75
+    bike = build_commuter_bike("PierBike", paint_hex="#203F3C", location=(-1.94, 0.0, 0.0), rotation_z_deg=-90.0)
+    for f in range(1, n_frames + 1, 2):
+        t = (f - 1) / 30.0
+        dist = t * speed
+        x_center = -0.53 - 1.0 * speed + dist  # Front axle at X = x_center + 0.53 crosses X=0 at t=1.0s!
+        bump_f = math.exp(-((t - 1.00) * 14.0) ** 2)
+        bump_r = math.exp(-((t - 1.75) * 14.0) ** 2)
+        dz = 0.016 * (bump_f + bump_r)
+        keyframe_transform(bike["root"], f, location=(x_center, 0.0, dz), rotation_euler=(0.0, 0.0, math.radians(-90.0)), interpolation="LINEAR")
+        keyframe_transform(bike["wheel_front"], f, rotation_euler=(-dist / WHEEL_RADIUS, 0.0, 0.0), interpolation="LINEAR")
+        keyframe_transform(bike["wheel_rear"], f, rotation_euler=(-dist / WHEEL_RADIUS, 0.0, 0.0), interpolation="LINEAR")
+
+    # 65mm side tracking camera keeping the spinning front wheel rim centered cleanly in frame for Match Cut -> Shot 25!
+    cam, focus = create_cinema_camera(
+        name="Cam_Shot24",
+        lens_mm=65.0,
+        location=(-1.4, -1.65, 0.42),
+        target=(-1.4, 0.0, WHEEL_RADIUS),
+        fstop=2.8,
+        use_dof=True,
+        clip_start=0.05,
+        clip_end=300.0,
+    )
+    keyframe_transform(cam, 1, location=(-1.41, -1.65, 0.40), interpolation="LINEAR")
+    keyframe_transform(cam, 62, location=(1.50, -1.45, 0.36), interpolation="LINEAR")
+    keyframe_transform(cam, n_frames, location=(2.82, -1.28, 0.34), interpolation="LINEAR")
+    keyframe_transform(focus, 1, location=(-1.41, 0.0, WHEEL_RADIUS), interpolation="LINEAR")
+    keyframe_transform(focus, 62, location=(1.50, 0.0, WHEEL_RADIUS), interpolation="LINEAR")
+    keyframe_transform(focus, n_frames, location=(2.82, 0.0, WHEEL_RADIUS), interpolation="LINEAR")
+    return cam
+
+
 def _eval_polyline(pts: list[Vector], u: float) -> tuple[Vector, Vector]:
     """Interpolate position & tangent along polyline for u in [0, 1]."""
     u = max(0.0, min(0.9999, u))
@@ -191,9 +275,9 @@ def build_shot_25(scene: bpy.types.Scene) -> bpy.types.Object:
     _spawn_stream(main_pts, 14, 0.064, "MainOut", lane_offset=2.4)
     _spawn_stream(outer_pts, 14, 0.072, "Outer", lane_offset=0.0)
 
-    # Bright cool night moonlight + warm urban bounce so overlapping concrete spiral decks & central park read clearly
-    add_light("NanpuTopFill", "AREA", location=(0, 0, 160), rotation_deg=(0, 0, 0), energy=65000.0, color_hex="#5A83B5", size=110.0)
-    add_light("NanpuWarmRim", "AREA", location=(70, -60, 85), rotation_deg=(35, 35, 0), energy=28000.0, color_hex="#FFCA80", size=60.0)
+    # Bright urban night moonlight + warm amber spiral deck bounce so 3D overlapping decks & central park read richly
+    add_light("NanpuTopFill", "AREA", location=(0, 0, 145), rotation_deg=(0, 0, 0), energy=260000.0, color_hex="#6D98CC", size=140.0)
+    add_light("NanpuWarmRim", "AREA", location=(65, -55, 80), rotation_deg=(35, 35, 0), energy=140000.0, color_hex="#FFD28A", size=80.0)
 
     # Near-vertical non-rotating ascending overhead camera (28mm, centered cleanly on spiral axis)
     cam, focus = create_cinema_camera(

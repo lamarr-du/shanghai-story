@@ -23,7 +23,7 @@ TOTAL_FRAMES: int = TOTAL_SECONDS * FPS
 # Shots designated as Cycles Hero shots (reflections, refractions, macro metal/glass, night vistas)
 CYCLES_HERO_SHOTS: set[int] = {1, 3, 5, 16, 17, 23, 27, 28, 29}
 
-ROOT_DIR: Path = Path(__file__).resolve().parents[1]
+ROOT_DIR: Path = Path(__file__).resolve().parents[2]
 FRAMES_ROOT: Path = ROOT_DIR / "work" / "frames"
 
 

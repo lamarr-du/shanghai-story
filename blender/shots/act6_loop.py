@@ -7,7 +7,7 @@ import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
-from blender.assets.bike_rider import build_commuter_bike, build_sleeve_and_hand
+from blender.assets.bike_rider import WHEEL_RADIUS, build_commuter_bike, build_commuter_figure, build_sleeve_and_hand
 from blender.assets.landmarks import (
     build_bund_waterfront,
     build_distant_ferry,
@@ -15,7 +15,7 @@ from blender.assets.landmarks import (
 )
 from blender.core.camera import create_cinema_camera, keyframe_transform
 from blender.core.lighting import add_light, setup_act_lighting
-from blender.core.materials import mat_emissive, mat_matte
+from blender.core.materials import mat_emissive, mat_matte, mat_painted_metal, mat_wood
 from blender.core.scene import damped_step, ensure_collection, link_obj
 
 
@@ -204,3 +204,132 @@ def build_bell_bund_scene(scene: bpy.types.Scene, is_opening_shot01: bool) -> bp
 def build_shot_29(scene: bpy.types.Scene) -> bpy.types.Object:
     """Shot 29 (01:52-01:55, 3s): Reveal that opening reflection was the silver bicycle bell."""
     return build_bell_bund_scene(scene, is_opening_shot01=False)
+
+
+def build_shot_30(scene: bpy.types.Scene) -> bpy.types.Object:
+    """Shot 30 (01:55-02:00, 5s / 150f, 35mm): 向灯火深处 — Pudong Binjiang cycling path finale!
+
+    - Locked-off 35mm riverside camera: upper half preserves clean deep midnight-blue night sky
+      for the full title '上海·万象流转 / SHANGHAI · A WORLD IN MOTION'.
+    - Distant authentic-scale golden Bund waterfront glows across the dark Huangpu River on the left.
+    - Another commuter on a crimson bike glides ahead along the illuminated promenade; on the two
+      familiar bell rings (01:55.0 & 01:55.5), our grey-jacketed rider pushes off on our dark-green
+      commuter bike (true wheel roll theta = s/R) and rides away into the backlit riverside trees —
+      leaving the glowing path open at the viewer's feet!
+    """
+    setup_act_lighting(scene, act=6, enable_volume=False)
+    col = ensure_collection("PudongFinale")
+    n_frames = scene.frame_end  # 150
+
+    # 1. Vast dark Huangpu River + real-scale distant golden Bund skyline across the water (Y = 260m)
+    build_huangpu_river(center=(-40.0, 145.0, -1.2), width=1400.0, length=460.0, animate_frames=(1, n_frames))
+    build_bund_waterfront(location=(-25.0, 290.0, -1.2), rotation_z_deg=180.0, scale=0.92, night_boost=1.1)
+    boat = build_distant_ferry(name="FinaleFerry", location=(-45.0, 130.0, -1.2), scale=0.95)
+    keyframe_transform(boat, 1, location=(-45.0, 130.0, -1.2), interpolation="LINEAR")
+    keyframe_transform(boat, n_frames, location=(18.0, 135.0, -1.2), interpolation="LINEAR")
+
+    # 2. Pudong Binjiang illuminated cycling promenade curving gently into the distance (+X, +Y)
+    m_path = mat_matte("#212D3C", roughness=0.62, name="Mat_BinjiangCyclingPath")
+    m_stripe = mat_emissive("#E8BD7C", strength=0.85, base_hex="#E8BD7C", name="Mat_CyclingLaneLine")
+    m_rail = mat_painted_metal("#243344", roughness=0.42, metallic=0.68, name="Mat_BinjiangRail")
+    m_lamp = mat_emissive("#FFE2A8", strength=14.0, name="Mat_BinjiangStreetlamp")
+    m_tree = mat_matte("#0D1924", roughness=0.90, name="Mat_BinjiangTreeSilhouette")
+
+    bm_pt = bmesh.new()
+    # Wide illuminated stone promenade extending firmly under both cyclists & river balustrade!
+    bmesh.ops.create_cube(bm_pt, size=1.0, matrix=Matrix.Translation((22.0, 5.2, -0.1)) @ Matrix.Rotation(math.radians(14), 4, "Z") @ Matrix.Diagonal((110.0, 15.0, 0.25, 1)))
+    mp = bpy.data.meshes.new("BinjiangPromenade")
+    bm_pt.to_mesh(mp)
+    bm_pt.free()
+    op = bpy.data.objects.new("BinjiangPromenade", mp)
+    link_obj(op, col)
+    op.data.materials.append(m_path)
+
+    # Cycling lane stripe + riverside promenade railings + warm glowing streetlamps
+    bm_st = bmesh.new()
+    bmesh.ops.create_cube(bm_st, size=1.0, matrix=Matrix.Translation((22.0, 4.4, 0.03)) @ Matrix.Rotation(math.radians(14), 4, "Z") @ Matrix.Diagonal((96.0, 0.14, 0.01, 1)))
+    ms = bpy.data.meshes.new("CyclingLaneStripe")
+    bm_st.to_mesh(ms)
+    bm_st.free()
+    os_ = bpy.data.objects.new("CyclingLaneStripe", ms)
+    link_obj(os_, col)
+    os_.data.materials.append(m_stripe)
+
+    bm_rl = bmesh.new()
+    # Continuous top & mid promenade handrail bar along river edge
+    bmesh.ops.create_cube(bm_rl, size=1.0, matrix=Matrix.Translation((21.0, 9.6, 1.06)) @ Matrix.Rotation(math.radians(14), 4, "Z") @ Matrix.Diagonal((100.0, 0.07, 0.06, 1)))
+    bmesh.ops.create_cube(bm_rl, size=1.0, matrix=Matrix.Translation((21.0, 9.6, 0.56)) @ Matrix.Rotation(math.radians(14), 4, "Z") @ Matrix.Diagonal((100.0, 0.05, 0.05, 1)))
+    bm_lp = bmesh.new()
+    bm_tr = bmesh.new()
+    path_ang = math.radians(14.0)
+    ca, sa = math.cos(path_ang), math.sin(path_ang)
+    for d in range(-4, 52, 3):
+        rx = d * ca - 3.6 * sa
+        ry = d * sa + 3.6 * ca + 4.0
+        bmesh.ops.create_cube(bm_rl, size=1.0, matrix=Matrix.Translation((rx, ry, 0.55)) @ Matrix.Diagonal((0.08, 0.08, 1.1, 1)))
+        if d % 9 == 0 and d >= 2:
+            # Tall slender riverside streetlamp pole + warm glowing globe
+            bmesh.ops.create_cone(bm_rl, cap_ends=True, segments=10, radius1=0.07, radius2=0.045, depth=4.6, matrix=Matrix.Translation((rx, ry, 2.3)))
+            bmesh.ops.create_icosphere(bm_lp, subdivisions=2, radius=0.20, matrix=Matrix.Translation((rx, ry, 4.65)))
+            add_light(f"BinjiangLamp_{d}", "POINT", location=(rx, ry - 0.3, 4.4), energy=480.0, color_hex="#FFD58E", size=0.45)
+        if d >= 10 and d % 6 == 0:
+            # Backlit tree canopies along the inner edge (right side of path) where riders disappear into night
+            tx = d * ca + 4.2 * sa
+            ty = d * sa - 4.2 * ca + 4.0
+            bmesh.ops.create_icosphere(bm_tr, subdivisions=2, radius=2.4, matrix=Matrix.Translation((tx, ty, 4.2)))
+
+    for nm, bm, mt in (("BinjiangRail", bm_rl, m_rail), ("BinjiangLamps", bm_lp, m_lamp), ("BinjiangTrees", bm_tr, m_tree)):
+        m = bpy.data.meshes.new(nm)
+        bm.to_mesh(m)
+        bm.free()
+        o = bpy.data.objects.new(nm, m)
+        link_obj(o, col)
+        o.data.materials.append(mt)
+
+    # 3. Rider #2 (passing crimson bike gliding smoothly ahead) + Hero Rider (grey jacket, dark-green bike setting off!)
+    path_yaw_deg = -76.0  # Facing +X/+Y along the 14 deg promenade
+    other_bike = build_commuter_bike("OtherBike", paint_hex="#8E3A35", location=(0, 0, 0), rotation_z_deg=path_yaw_deg, include_hero_bell=False)
+    other_rider = build_commuter_figure("OtherRider", jacket_hex="#A44D3D", pants_hex="#182230", height=1.70, location=(0, 0, 0), rotation_z_deg=path_yaw_deg)
+
+    hero_bike = build_commuter_bike("FinaleHeroBike", paint_hex="#203F3C", location=(0, 0, 0), rotation_z_deg=path_yaw_deg)
+    hero_rider = build_commuter_figure("FinaleHeroRider", jacket_hex="#9AA09C", pants_hex="#1D2735", height=1.73, location=(0, 0, 0), rotation_z_deg=path_yaw_deg)
+
+    for f in range(1, n_frames + 1, 2):
+        t = (f - 1) / 30.0
+        # Other commuter glides steadily ahead from d=7.5m -> 28m
+        d_other = 7.5 + t * 4.2
+        ox = d_other * ca
+        oy = d_other * sa + 3.6
+        keyframe_transform(other_bike["root"], f, location=(ox, oy, 0.0), rotation_euler=(0, 0, math.radians(path_yaw_deg)), interpolation="LINEAR")
+        keyframe_transform(other_bike["wheel_front"], f, rotation_euler=(-d_other / WHEEL_RADIUS, 0, 0), interpolation="LINEAR")
+        keyframe_transform(other_bike["wheel_rear"], f, rotation_euler=(-d_other / WHEEL_RADIUS, 0, 0), interpolation="LINEAR")
+        keyframe_transform(other_rider["root"], f, location=(ox - 0.20 * ca, oy - 0.20 * sa, 0.22), rotation_euler=(0, 0, math.radians(path_yaw_deg)), interpolation="LINEAR")
+
+        # Hero rider pauses until t=0.55s (after ringing the two answering bells!), pushes off & accelerates smoothly!
+        t_go = max(0.0, t - 0.55)
+        d_hero = 1.6 + (t_go * 4.5 - 1.15 * (1.0 - math.exp(-t_go * 2.8)))
+        hx = d_hero * ca
+        hy = d_hero * sa + 2.4
+        keyframe_transform(hero_bike["root"], f, location=(hx, hy, 0.0), rotation_euler=(0, 0, math.radians(path_yaw_deg)), interpolation="LINEAR")
+        keyframe_transform(hero_bike["wheel_front"], f, rotation_euler=(-d_hero / WHEEL_RADIUS, 0, 0), interpolation="LINEAR")
+        keyframe_transform(hero_bike["wheel_rear"], f, rotation_euler=(-d_hero / WHEEL_RADIUS, 0, 0), interpolation="LINEAR")
+        # Foot pushes off ground into saddle height smoothly during t = 0.55..1.15s
+        mount = damped_step(t, 0.55, 1.15, overshoot=0.0)
+        keyframe_transform(hero_rider["root"], f, location=(hx - 0.20 * ca, hy - 0.20 * sa, 0.02 + 0.20 * mount), rotation_euler=(0, 0, math.radians(path_yaw_deg)), interpolation="LINEAR")
+        ped = math.radians(24.0 * math.sin(d_hero * 2.5)) * mount
+        keyframe_transform(hero_rider["leg_l"], f, rotation_euler=(ped, 0, 0), interpolation="LINEAR")
+        keyframe_transform(hero_rider["leg_r"], f, rotation_euler=(-ped, 0, 0), interpolation="LINEAR")
+
+    # 4. Locked-off 35mm roadside camera (NEVER chases the bike — leaves the glowing riverside path invitingly open!)
+    #    Upper half of frame holds clean deep midnight-blue sky above the distant Bund for the main title!
+    cam, focus = create_cinema_camera(
+        name="Cam_Shot30",
+        lens_mm=35.0,
+        location=(-3.8, -1.8, 1.75),
+        target=(14.0, 12.5, 4.4),
+        fstop=5.6,
+        use_dof=False,
+        clip_start=0.1,
+        clip_end=2500.0,
+    )
+    return cam

@@ -124,6 +124,14 @@ def bow(at,k,d,g=.2,p=0,kind='s',attack=.14,rel=.25,sw=.23,send=.4):
         phase=accum(F*(1+vibrato+detune+drift))+r.random()
         w=wavetable(k,kind,i%3)
         y=osc(phase,w)
+        # Dynamic envelope-linked lowpass blend for brass & strings (removes static electronic buzz)
+        if kind in ('s','t','o'):
+            fc_lo=720 if kind in ('t','o') else 980
+            fc_hi=3900 if kind in ('t','o') else 5400
+            y_lo=signal.sosfilt(signal.butter(2,fc_lo,fs=S,output='sos'),y).astype(f32)
+            y_hi=signal.sosfilt(signal.butter(2,fc_hi,fs=S,output='sos'),y).astype(f32)
+            bright=np.clip(e,0,1)**1.35
+            y=y_lo*(1-bright)+y_hi*bright
         if kind in ('t','o'):
             y=y*(.55+.45*e)+.36*sine(phase)*(.9-.48*e)
         if solo:
@@ -532,26 +540,40 @@ def foley():
         clack(116.05+(.17-.002*j)*j,133+r.uniform(-22,25),.054*np.exp(-j/12),min(.69,.13+.024*j),.012)
     cloth(117.73,1.59,.028,.46)
 
-# Stereo diffusion and hand-shaped room response. No impulse-response files needed.
-def space(bus,halltype):
-    rng=np.random.default_rng(417 if halltype else 258)
-    seconds=3.6 if halltype else 1.05
+# Stereo diffusion with three physical acoustic spaces: alley (dry-short), club (warm-mid), river (wide-long).
+def space(bus,mode):
+    # mode: 0=alley dry-short (0.62s), 1=river wide-long (3.85s), 2=club warm-mid (1.45s)
+    seeds={0:258,1:417,2:619}
+    secs={0:.62,1:3.85,2:1.45}
+    lps={0:6800,1:4300,2:5200}
+    hps={0:240,1:135,2:175}
+    gains={0:.40,1:.94,2:.64}
+    predel={0:.004,1:.021,2:.010}
+    rng=np.random.default_rng(seeds[mode])
+    seconds=secs[mode]
     t=timebase(seconds)
     result=stereo()
-    lp=signal.butter(2,4500 if halltype else 7750,fs=S,output='sos')
-    hp=signal.butter(2,145 if halltype else 210,'highpass',fs=S,output='sos')
+    lp=signal.butter(2,lps[mode],fs=S,output='sos')
+    hp=signal.butter(2,hps[mode],'highpass',fs=S,output='sos')
     for j in (0,1):
         ir=rng.standard_normal(len(t),dtype=f32)
         ir=signal.sosfilt(lp,signal.sosfilt(hp,ir)).astype(f32)
-        ir*=fade(t,.065 if halltype else .027,.07)*np.exp(-t*7.8/seconds)
-        ir=ir*(.92 if halltype else .47)/np.linalg.norm(ir)
+        ir*=fade(t,.065 if mode==1 else (.035 if mode==2 else .018),.07)*np.exp(-t*7.8/seconds)
+        ir=ir*gains[mode]/np.linalg.norm(ir)
+        scale=.001 if mode==1 else (.00062 if mode==2 else .00035)
         for a,g in [(21,.14),(37,-.095),(43,.129),(82,-.083),(113,.053)]:
-            ir[round((a+rng.uniform(-5,5))*S*(.001 if halltype else .00041))]+=g
-        ir[:round(S*(.019 if halltype else .005))]=0
+            ir[round((a+rng.uniform(-5,5))*S*scale)]+=g
+        ir[:round(S*predel[mode])]=0
         result[:,j]=signal.oaconvolve(.69*bus[:,j]+.31*bus[:,1-j],ir)[:N]
     return result
 def mix():
-    x=dry+space(hall,1)+space(close,0)
+    # Route reverb space smoothly across scenes: alley(0-20s, 72-88s), club(48-72s), river(20-48s, 88-120s)
+    t=timebase(120)
+    w_club=env(t,0,0,47.5,0,48.5,1,71.5,1,72.5,0,120,0)[:,None]
+    w_river=env(t,0,0,19.5,0,20.5,1,47.5,1,48.5,0,87.5,0,88.0,1,120,1)[:,None]
+    w_alley=np.clip(1-w_club-w_river,0,1)
+    rv=space(hall*w_river,1)+space(hall*w_club+close*w_club*.5,2)+space(close*w_alley,0)
+    x=dry+rv
     x=signal.sosfilt(signal.butter(2,31,'highpass',fs=S,output='sos'),x,axis=0).astype(f32)
     # Broad presence correction to let small percussion and air through.
     mid=signal.sosfilt(signal.butter(1,[193,780],btype='bandpass',fs=S,output='sos'),x,axis=0)
@@ -559,15 +581,15 @@ def mix():
     return (x-.225*mid+.129*brightness).astype(f32)
 
 def master(x,name):
-    # Mild stereo-linked leveling, then peak control with look-ahead.
+    # Relaxed stereo-linked leveling preserving wide cinematic dynamic contrast for the 88s reveal.
     db=lambda x: 20*np.log10(np.maximum(.000001,x))
     gain=lambda d: np.power(10.,d/20)
     power=np.mean(x.reshape(-1,480,2)**2,axis=(1,2))
-    rms=np.sqrt(ndimage.gaussian_filter1d(power,12.))
-    gr=-.38*np.maximum(0,db(rms)+11.5)
+    rms=np.sqrt(ndimage.gaussian_filter1d(power,14.))
+    gr=-.24*np.maximum(0,db(rms)+10.0)
     x=x*np.repeat(gain(gr),480)[:,None]
     # Preserve a natural dynamic range around the 88 s reveal.
-    x*=.139/np.sqrt(np.mean(x*x))
+    x*=.142/np.sqrt(np.mean(x*x))
     q=np.max(np.abs(x.reshape(-1,96,2)),axis=(1,2))
     pk=ndimage.maximum_filter1d(q,29)
     ratio=np.minimum(1,.828/np.maximum(pk,1e-4))
@@ -653,7 +675,8 @@ def render():
     street(); estuary(); club(); bridge(); orchestration()
     music=mix()
     t=timebase(120)
-    music*=env(t,0,1,87.225,1,87.5,0,87.999,0,88.002,1,111.64,1,112.31,.55,115.41,.55,116,1)[:,None]
+    # Deliberate -6.5 dB dynamic dip during 01:20-01:27.5 ferry wait so 01:28.0 Lujiazui climax bursts open!
+    music*=env(t,0,1,79.2,1,80.6,.47,87.15,.44,87.5,0,87.999,0,88.002,1.08,111.64,1,112.31,.55,115.41,.55,116,1)[:,None]
     master(music,'music.wav')
     print('Sound design...',flush=True)
     for bus in [dry,close,hall]: bus.fill(0)

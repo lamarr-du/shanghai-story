@@ -21,12 +21,303 @@ from blender.core.camera import create_aim_and_focus_rig, create_cinema_camera, 
 from blender.core.lighting import add_light, setup_act_lighting
 from blender.core.matchcut import load_anchor, save_anchor, world_to_ndc
 from blender.core.materials import (
+    mat_brick,
+    mat_cotton,
     mat_emissive,
     mat_matte,
+    mat_painted_metal,
     mat_water,
     mat_wood,
 )
 from blender.core.scene import damped_step, ensure_collection, link_obj
+
+
+def _add_tube(bm: bmesh.types.BMesh, p0: Vector, p1: Vector, r0: float, r1: float | None = None, segs: int = 10) -> None:
+    if r1 is None:
+        r1 = r0
+    vec = p1 - p0
+    if vec.length < 1e-6:
+        return
+    z_axis = vec.normalized()
+    up = Vector((0, 0, 1)) if abs(z_axis.z) < 0.95 else Vector((1, 0, 0))
+    x_axis = up.cross(z_axis).normalized()
+    y_axis = z_axis.cross(x_axis).normalized()
+    r_a, r_b = [], []
+    for i in range(segs):
+        a = 2.0 * math.pi * i / segs
+        d = x_axis * math.cos(a) + y_axis * math.sin(a)
+        r_a.append(bm.verts.new(p0 + d * r0))
+        r_b.append(bm.verts.new(p1 + d * r1))
+    for i in range(segs):
+        j = (i + 1) % segs
+        bm.faces.new((r_a[i], r_a[j], r_b[j], r_b[i]))
+
+
+def build_shot_06(scene: bpy.types.Scene) -> bpy.types.Object:
+    """Shot 06 (00:20-00:24, 4s / 120f, 40mm): 河里先有一座塔 — Jiading Fahua Pagoda reflection tilting up to real tower."""
+    setup_act_lighting(scene, act=2, sun_azimuth_deg=65.0, enable_volume=False)
+    col = ensure_collection("JiadingFahua")
+    n_frames = scene.frame_end  # 120
+
+    m_whitewall = mat_matte("#E6DFD2", roughness=0.78, name="Mat_JiangnanWhiteWall")
+    m_tile = mat_matte("#2E383F", roughness=0.72, name="Mat_JiangnanDarkTile")
+    m_stone = mat_matte("#737A7B", roughness=0.82, name="Mat_CanalStoneSteps")
+    m_pagoda = mat_brick("#9E8D78", "#8B7B68", "#5E5245", scale=3.5, name="Mat_FahuaBrick")
+
+    # 1. Cross-canal mirror water (ripple reflection of Fahua Pagoda!)
+    bm_w = bmesh.new()
+    bmesh.ops.create_grid(bm_w, x_segments=32, y_segments=32, size=140.0, matrix=Matrix.Translation((0, 25, 0)))
+    _mesh_from_bm("ZhouqiaoCanal", bm_w, mat_water("#253D45", wave_scale=1.5, bump_strength=0.14, roughness=0.04, animate_frames=(1, n_frames)), col)
+
+    # 2. Waterside Jiangnan white-wall dark-tile houses & stone embankment steps along far bank (Y = 26m)
+    bm_hw = bmesh.new()
+    bm_hr = bmesh.new()
+    bm_st = bmesh.new()
+    bmesh.ops.create_cube(bm_st, size=1.0, matrix=Matrix.Translation((0, 23.5, 0.7)) @ Matrix.Diagonal((72, 4.0, 1.4, 1)))
+    for hx, hw, hh in ((-20, 10, 6.2), (-10, 9, 5.6), (11, 9, 5.8), (21, 10, 6.4)):
+        bmesh.ops.create_cube(bm_hw, size=1.0, matrix=Matrix.Translation((hx, 27.5, hh * 0.5 + 1.2)) @ Matrix.Diagonal((hw, 6.0, hh, 1)))
+        bmesh.ops.create_cone(
+            bm_hr, cap_ends=True, segments=4, radius1=hw * 0.72, radius2=hw * 0.35, depth=2.6,
+            matrix=Matrix.Translation((hx, 27.5, hh + 2.4)) @ Matrix.Rotation(math.radians(45), 4, "Z"),
+        )
+    # Dark near eave framing upper-left edge for spatial scale (per script!)
+    bmesh.ops.create_cube(bm_hr, size=1.0, matrix=Matrix.Translation((-3.5, 2.5, 4.1)) @ Matrix.Rotation(math.radians(14), 4, "Y") @ Matrix.Diagonal((4.2, 2.2, 0.25, 1)))
+    _mesh_from_bm("Zhouqiao_Walls", bm_hw, m_whitewall, col, smooth=False)
+    _mesh_from_bm("Zhouqiao_Roofs", bm_hr, m_tile, col, smooth=False)
+    _mesh_from_bm("Zhouqiao_Steps", bm_st, m_stone, col, smooth=False)
+
+    # 3. Iconic 7-story octagonal Song-dynasty Fahua Pagoda rising slender above rooftops (height 34m)
+    bm_pb = bmesh.new()
+    bm_pe = bmesh.new()
+    z = 1.4
+    for tier in range(7):
+        r = 3.9 * (1.0 - tier * 0.085)
+        h = 3.8 - tier * 0.16
+        bmesh.ops.create_cone(bm_pb, cap_ends=True, segments=8, radius1=r, radius2=r * 0.94, depth=h, matrix=Matrix.Translation((0.0, 32.0, z + h * 0.5)))
+        # Sweeping upturned octagonal dark-tile eaves
+        bmesh.ops.create_cone(bm_pe, cap_ends=True, segments=8, radius1=r * 1.46, radius2=r * 0.92, depth=1.1, matrix=Matrix.Translation((0.0, 32.0, z + h + 0.3)))
+        z += h + 0.55
+    # Slender bronze finial spire
+    bmesh.ops.create_cone(bm_pe, cap_ends=True, segments=12, radius1=0.65, radius2=0.08, depth=5.5, matrix=Matrix.Translation((0.0, 32.0, z + 2.5)))
+    _mesh_from_bm("FahuaPagoda_Body", bm_pb, m_pagoda, col, smooth=False)
+    _mesh_from_bm("FahuaPagoda_Eaves", bm_pe, m_tile, col, smooth=False)
+
+    # 4. 40mm camera skimming low along canal bank, tilting smoothly up from water reflection to real pagoda!
+    cam, focus = create_cinema_camera(
+        name="Cam_Shot06",
+        lens_mm=40.0,
+        location=(0.6, -2.5, 2.2),
+        target=(0.0, 26.0, -4.5),
+        fstop=5.6,
+        use_dof=False,
+        clip_start=0.1,
+        clip_end=500.0,
+    )
+    keyframe_transform(cam, 1, location=(0.6, -2.5, 2.2))
+    keyframe_transform(cam, n_frames, location=(0.2, -1.2, 2.5))
+    keyframe_transform(focus, 1, location=(0.0, 26.0, -5.8))
+    keyframe_transform(focus, 45, location=(0.0, 29.0, 4.0))
+    keyframe_transform(focus, n_frames, location=(0.0, 32.0, 17.5))
+    return cam
+
+
+def build_shot_07(scene: bpy.types.Scene) -> bpy.types.Object:
+    """Shot 07 (00:24-00:29, 5s / 150f, 28mm low aerial): 一条船，五个拱 — Zhujiajiao 5-arch Fangsheng Bridge & sampan."""
+    setup_act_lighting(scene, act=2, sun_azimuth_deg=85.0, enable_volume=False)
+    col = ensure_collection("FangshengBridge")
+    n_frames = scene.frame_end  # 150
+
+    m_granite = mat_brick("#8D8F89", "#797C76", "#4B504D", scale=2.2, name="Mat_FangshengGranite")
+    m_rail = mat_matte("#A4A59E", roughness=0.75, name="Mat_BridgeStoneRail")
+    m_boat = mat_wood("#3D2B20", roughness=0.68, name="Mat_SampanHull")
+    m_canopy = mat_cotton("#B5A58A", name="Mat_SampanCanopy", sheen=0.4)
+
+    # 1. Broad calm Caogang canal water (clean dark water bottom-left for '朱家角 · 放生桥'!)
+    bm_w = bmesh.new()
+    bmesh.ops.create_grid(bm_w, x_segments=48, y_segments=48, size=360.0, matrix=Matrix.Translation((0, 40, 0)))
+    _mesh_from_bm("ZhujiajiaoCanal", bm_w, mat_water("#243E49", wave_scale=1.6, bump_strength=0.14, roughness=0.045, animate_frames=(1, n_frames)), col)
+
+    # 2. Iconic 5-arch stone Fangsheng Bridge (tall center arch + 2 medium + 2 outer arches, span ~54m)
+    bm_br = bmesh.new()
+    bm_rl = bmesh.new()
+    arch_specs = [
+        (-21.0, 4.2, 3.2),
+        (-11.5, 4.8, 4.6),
+        (0.0,   6.2, 6.8),  # Tall iconic central boat arch!
+        (11.5,  4.8, 4.6),
+        (21.0,  4.2, 3.2),
+    ]
+    # Build solid stone piers between arches & carved arch deck profile
+    pier_xs = [-26.2, -16.2, -6.4, 6.4, 16.2, 26.2]
+    for px in pier_xs:
+        ph = 4.6 - abs(px) * 0.08
+        bmesh.ops.create_cube(bm_br, size=1.0, matrix=Matrix.Translation((px, 28.0, ph * 0.5 - 0.3)) @ Matrix.Diagonal((1.7, 5.8, ph + 0.6, 1)))
+
+    # Continuous humped stone deck & carved parapet balustrade spanning all 5 arches
+    n_deck = 64
+    prev_ring = None
+    for i in range(n_deck + 1):
+        u = i / n_deck
+        x = -29.0 + u * 58.0
+        # Classic humped stone bridge camber cresting at Z = 7.6m over central arch
+        z_top = 2.6 + 5.1 * (math.cos((u - 0.5) * math.pi) ** 1.35)
+        # Cut smooth semi-circular underside under each of the 5 arches!
+        z_bot = 0.0
+        for ax, ar, ah in arch_specs:
+            if abs(x - ax) < ar:
+                z_bot = max(z_bot, ah * math.sqrt(max(0.0, 1.0 - ((x - ax) / ar) ** 2)))
+        z_bot = min(z_bot, z_top - 0.75)
+        ring = [
+            bm_br.verts.new((x, 25.2, z_top)),
+            bm_br.verts.new((x, 30.8, z_top)),
+            bm_br.verts.new((x, 30.8, z_bot)),
+            bm_br.verts.new((x, 25.2, z_bot)),
+        ]
+        if prev_ring is not None:
+            for k in range(4):
+                nk = (k + 1) % 4
+                bm_br.faces.new((prev_ring[k], prev_ring[nk], ring[nk], ring[k]))
+        prev_ring = ring
+        # Stone balustrade posts along both bridge sides
+        if i % 3 == 0:
+            for sy in (25.35, 30.65):
+                bmesh.ops.create_cube(bm_rl, size=1.0, matrix=Matrix.Translation((x, sy, z_top + 0.52)) @ Matrix.Diagonal((0.32, 0.25, 1.05, 1)))
+    bmesh.ops.recalc_face_normals(bm_br, faces=bm_br.faces)
+    _mesh_from_bm("FangshengBridge_Stone", bm_br, m_granite, col, smooth=False)
+    _mesh_from_bm("FangshengBridge_Rail", bm_rl, m_rail, col, smooth=False)
+
+    # Tiny pedestrian silhouette pausing atop bridge crest looking down at boat wake
+    bm_ped = bmesh.new()
+    bmesh.ops.create_cone(bm_ped, cap_ends=True, segments=10, radius1=0.22, radius2=0.16, depth=1.35, matrix=Matrix.Translation((0.6, 25.8, 8.35)))
+    bmesh.ops.create_icosphere(bm_ped, subdivisions=2, radius=0.15, matrix=Matrix.Translation((0.6, 25.8, 9.15)))
+    _mesh_from_bm("BridgeWatcher", bm_ped, mat_matte("#1C252F", roughness=0.8, name="Mat_BridgeWatcher"), col)
+
+    # 3. Traditional Jiangnan sculling sampan boat gliding smoothly out from the central arch toward -Y!
+    boat = bpy.data.objects.new("SampanBoat_Root", None)
+    link_obj(boat, col)
+    bm_bh = bmesh.new()
+    bmesh.ops.create_icosphere(bm_bh, subdivisions=2, radius=1.0, matrix=Matrix.Translation((0, 0, 0.35)) @ Matrix.Diagonal((1.05, 3.6, 0.45, 1)))
+    _mesh_from_bm("Sampan_Hull", bm_bh, m_boat, col, parent=boat)
+    bm_bc = bmesh.new()
+    bmesh.ops.create_cone(
+        bm_bc, cap_ends=True, segments=14, radius1=0.98, radius2=0.98, depth=2.8,
+        matrix=Matrix.Translation((0, 0.2, 0.95)) @ Matrix.Rotation(math.radians(90), 4, "X"),
+    )
+    _mesh_from_bm("Sampan_Canopy", bm_bc, m_canopy, col, parent=boat)
+    keyframe_transform(boat, 1, location=(0.0, 29.5, 0.0), interpolation="LINEAR")
+    keyframe_transform(boat, n_frames, location=(0.6, 12.5, 0.0), interpolation="LINEAR")
+
+    # 4. 28mm virtual low aerial pulling obliquely back & up so all 5 arches open majestically for 2+ seconds!
+    cam, focus = create_cinema_camera(
+        name="Cam_Shot07",
+        lens_mm=28.0,
+        location=(-14.0, 12.0, 5.2),
+        target=(0.0, 28.0, 3.2),
+        fstop=8.0,
+        use_dof=False,
+        clip_start=0.2,
+        clip_end=800.0,
+    )
+    keyframe_transform(cam, 1, location=(-14.0, 11.5, 5.0))
+    keyframe_transform(cam, 85, location=(-4.0, -14.5, 9.8))
+    keyframe_transform(cam, n_frames, location=(0.0, -18.5, 10.6))
+    return cam
+
+
+def build_shot_08(scene: bpy.types.Scene) -> bpy.types.Object:
+    """Shot 08 (00:29-00:33, 4s / 120f, 70mm): 田野里，有人在听 — Songjiang Tianma 65m Radio Telescope over rice field."""
+    setup_act_lighting(scene, act=2, sun_azimuth_deg=110.0, enable_volume=False)
+    col = ensure_collection("TianmaObservatory")
+    n_frames = scene.frame_end  # 120
+
+    m_dish = mat_matte("#EAECEB", roughness=0.38, name="Mat_TelescopeWhite")
+    m_truss = mat_painted_metal("#C8D0D4", roughness=0.45, metallic=0.62, name="Mat_TelescopeTruss")
+    m_rice = mat_matte("#BFA45D", roughness=0.78, name="Mat_AutumnRiceGold")
+    m_earth = mat_matte("#474E3B", roughness=0.92, name="Mat_RicePaddyEarth")
+
+    # 1. Vast golden autumn rice field extending to the horizon
+    bm_fl = bmesh.new()
+    bmesh.ops.create_grid(bm_fl, x_segments=12, y_segments=12, size=800.0, matrix=Matrix.Translation((0, 220, 0)))
+    _mesh_from_bm("TianmaFieldGround", bm_fl, m_earth, col, smooth=False)
+
+    # Golden swaying foreground & midground rice stalks + ONE hero diagonal foreground stalk (Match Cut -> Shot 09 rod!)
+    rng = random.Random(808)
+    bm_rc = bmesh.new()
+    for _ in range(550):
+        rx = rng.uniform(-16.0, 24.0)
+        ry = rng.uniform(3.5, 42.0)
+        rh = rng.uniform(0.85, 1.35)
+        bmesh.ops.create_cone(
+            bm_rc, cap_ends=False, segments=4, radius1=0.04, radius2=0.008, depth=rh,
+            matrix=Matrix.Translation((rx, ry, rh * 0.5)) @ Matrix.Rotation(rng.uniform(-0.22, 0.22), 4, "Y"),
+        )
+    # Hero close foreground rice stalk sweeping diagonally bottom-right -> top-left across lens at end of shot
+    _add_tube(bm_rc, Vector((4.8, 2.2, 0.0)), Vector((3.9, 2.2, 2.35)), 0.014, 0.005, 8)
+    _mesh_from_bm("RiceFieldStalks", bm_rc, m_rice, col, smooth=False)
+
+    # 2. Monumental 65m Tianma Radio Telescope standing at far edge of rice fields (Y = 185m, tilted skyward!)
+    tel_root = bpy.data.objects.new("TianmaTelescope_Root", None)
+    link_obj(tel_root, col)
+    tel_root.location = Vector((8.0, 185.0, 0.0))
+
+    # Concrete pedestal + open diagonal steel alidade truss
+    bm_tr = bmesh.new()
+    bmesh.ops.create_cone(bm_tr, cap_ends=True, segments=24, radius1=14.0, radius2=12.5, depth=14.0, matrix=Matrix.Translation((0, 0, 7.0)))
+    for sx in (-10.0, 10.0):
+        for sy in (-8.0, 8.0):
+            _add_tube(bm_tr, Vector((sx, sy, 13.0)), Vector((sx * 0.6, 0.0, 36.0)), 0.95, 0.75, 8)
+    _add_tube(bm_tr, Vector((-11.0, 0, 36.0)), Vector((11.0, 0, 36.0)), 1.4, 1.4, 12)
+    _mesh_from_bm("Tianma_AlidadeTruss", bm_tr, m_truss, col, parent=tel_root)
+
+    # Parabolic 65m white dish tilted gracefully toward sky (elevation 48 deg) + tripod subreflector feed!
+    dish_piv = bpy.data.objects.new("Tianma_DishPivot", None)
+    link_obj(dish_piv, col)
+    dish_piv.parent = tel_root
+    dish_piv.location = Vector((0.0, 0.0, 36.0))
+    dish_piv.rotation_euler = (math.radians(42.0), math.radians(-14.0), math.radians(-20.0))
+
+    bm_ds = bmesh.new()
+    n_rad, n_ang = 12, 40
+    rings = []
+    for ir in range(1, n_rad + 1):
+        r = 32.5 * (ir / n_rad)
+        z = 0.0115 * r * r  # Authentic parabolic curvature
+        ring = [bm_ds.verts.new((r * math.cos(2 * math.pi * ia / n_ang), r * math.sin(2 * math.pi * ia / n_ang), z)) for ia in range(n_ang)]
+        rings.append(ring)
+    center_v = bm_ds.verts.new((0, 0, 0))
+    for ia in range(n_ang):
+        na = (ia + 1) % n_ang
+        bm_ds.faces.new((center_v, rings[0][ia], rings[0][na]))
+    for ir in range(n_rad - 1):
+        for ia in range(n_ang):
+            na = (ia + 1) % n_ang
+            bm_ds.faces.new((rings[ir][ia], rings[ir + 1][ia], rings[ir + 1][na], rings[ir][na]))
+    bmesh.ops.solidify(bm_ds, geom=bm_ds.faces[:], thickness=1.2)
+    bmesh.ops.recalc_face_normals(bm_ds, faces=bm_ds.faces)
+    _mesh_from_bm("Tianma_Dish", bm_ds, m_dish, col, parent=dish_piv)
+
+    # Quadrupod feed legs + subreflector apex
+    bm_fd = bmesh.new()
+    for ia in range(4):
+        a = math.radians(ia * 90.0 + 45.0)
+        _add_tube(bm_fd, Vector((17.0 * math.cos(a), 17.0 * math.sin(a), 3.4)), Vector((0.0, 0.0, 24.0)), 0.55, 0.35, 8)
+    bmesh.ops.create_cone(bm_fd, cap_ends=True, segments=18, radius1=3.2, radius2=1.4, depth=2.2, matrix=Matrix.Translation((0, 0, 24.5)))
+    _mesh_from_bm("Tianma_Feed", bm_fd, m_truss, col, parent=dish_piv)
+
+    # 3. 70mm telephoto steady lateral parallax pan across golden rice field toward monumental white dish!
+    cam, focus = create_cinema_camera(
+        name="Cam_Shot08",
+        lens_mm=70.0,
+        location=(-2.2, -2.5, 1.35),
+        target=(6.0, 185.0, 32.0),
+        fstop=5.6,
+        use_dof=True,
+        clip_start=0.1,
+        clip_end=1200.0,
+    )
+    keyframe_transform(cam, 1, location=(-2.4, -2.5, 1.35), interpolation="LINEAR")
+    keyframe_transform(cam, n_frames, location=(5.2, -2.5, 1.40), interpolation="LINEAR")
+    return cam
 
 
 def _mesh_from_bm(

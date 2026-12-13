@@ -20,9 +20,288 @@ from blender.core.materials import (
     mat_matte,
     mat_painted_metal,
     mat_silk_vermilion,
+    mat_water,
     mat_wood,
 )
 from blender.core.scene import damped_step, ensure_collection, link_obj
+
+
+def build_shot_13(scene: bpy.types.Scene) -> bpy.types.Object:
+    """Shot 13 (00:48-00:52, 4s / 120f, 50mm): 水上来了一条街 — Wusongkou International Cruise Terminal."""
+    setup_act_lighting(scene, act=3, sun_azimuth_deg=110.0, enable_volume=False)
+    col = ensure_collection("WusongkouCruise")
+    n_frames = scene.frame_end  # 120
+
+    m_white = mat_matte("#EAECEB", roughness=0.35, name="Mat_CruiseWhiteHull")
+    m_hull_navy = mat_painted_metal("#1A2D42", roughness=0.38, metallic=0.45, name="Mat_CruiseNavyLower")
+    m_porthole = mat_painted_metal("#111D2B", roughness=0.12, metallic=0.5, name="Mat_CruiseCabinGlass")
+    m_rail = mat_painted_metal("#2E4050", roughness=0.45, metallic=0.7, name="Mat_PierGuardrail")
+    m_concrete = mat_matte("#5D666E", roughness=0.82, name="Mat_CruisePier")
+
+    # 1. Yangtze estuary water & foreground pier walkway with rapid-parallax safety railings
+    bm_w = bmesh.new()
+    bmesh.ops.create_grid(bm_w, x_segments=32, y_segments=32, size=800.0, matrix=Matrix.Translation((0, 120, 0)))
+    _mesh_from_bm("YangtzeEstuary", bm_w, mat_water("#223847", wave_scale=1.6, bump_strength=0.18, roughness=0.05, animate_frames=(1, n_frames)), col)
+
+    bm_pr = bmesh.new()
+    bmesh.ops.create_cube(bm_pr, size=1.0, matrix=Matrix.Translation((0, 2.0, 1.4)) @ Matrix.Diagonal((120, 5.0, 2.8, 1)))
+    _mesh_from_bm("CruisePier", bm_pr, m_concrete, col, smooth=False)
+
+    bm_rl = bmesh.new()
+    for x in range(-45, 55, 3):
+        bmesh.ops.create_cube(bm_rl, size=1.0, matrix=Matrix.Translation((x, 4.2, 3.3)) @ Matrix.Diagonal((0.08, 0.08, 1.15, 1)))
+    bmesh.ops.create_cube(bm_rl, size=1.0, matrix=Matrix.Translation((5, 4.2, 3.85)) @ Matrix.Diagonal((110, 0.08, 0.08, 1)))
+    _mesh_from_bm("PierGuardrail", bm_rl, m_rail, col, smooth=False)
+
+    # 2. Monumental white cruise ship moored across the basin (Y = 58m): tiered balconies, dark cabin rows & curved bow!
+    bm_wh = bmesh.new()
+    bm_nv = bmesh.new()
+    bm_gl = bmesh.new()
+    # Lower dark-navy hull + curved sweeping white bow tapering cleanly toward -X!
+    bmesh.ops.create_cube(bm_nv, size=1.0, matrix=Matrix.Translation((22, 58, 3.5)) @ Matrix.Diagonal((108, 22, 7.0, 1)))
+    # Tapered prow wedge
+    bmesh.ops.create_cone(
+        bm_nv, cap_ends=True, segments=4, radius1=16.0, radius2=2.0, depth=26.0,
+        matrix=Matrix.Translation((-42, 58, 3.8)) @ Matrix.Rotation(math.radians(-90), 4, "Y") @ Matrix.Rotation(math.radians(45), 4, "Z"),
+    )
+    # 7 gleaming white terraced cabin decks stepping back toward the right (Match Cut -> Shot 14 Green Hill!)
+    for dk in range(7):
+        dz = 7.5 + dk * 3.1
+        dlen = 104.0 - dk * 6.5
+        dx = 22.0 + dk * 3.8
+        bmesh.ops.create_cube(bm_wh, size=1.0, matrix=Matrix.Translation((dx, 58, dz)) @ Matrix.Diagonal((dlen, 21.0 - dk * 0.4, 2.7, 1)))
+        # Continuous band of recessed dark cabin balcony openings
+        for ix in range(int(dlen // 4.2)):
+            wx = dx - dlen * 0.5 + 2.5 + ix * 4.2
+            bmesh.ops.create_cube(bm_gl, size=1.0, matrix=Matrix.Translation((wx, 47.4 + dk * 0.2, dz + 0.1)) @ Matrix.Diagonal((3.1, 0.35, 1.55, 1)))
+    # Iconic cruise funnel atop upper deck
+    bmesh.ops.create_cone(bm_nv, cap_ends=True, segments=16, radius1=4.8, radius2=3.6, depth=9.0, matrix=Matrix.Translation((42, 58, 32.5)))
+    _mesh_from_bm("Cruise_NavyHull", bm_nv, m_hull_navy, col, smooth=False)
+    _mesh_from_bm("Cruise_WhiteDecks", bm_wh, m_white, col, smooth=False)
+    _mesh_from_bm("Cruise_Windows", bm_gl, m_porthole, col, smooth=False)
+
+    # Mooring hawsers & tiny strolling pier figures for vast scale contrast
+    bm_rp = bmesh.new()
+    for sx in (-38, -28):
+        _add_tube(bm_rp, Vector((sx, 4.2, 2.9)), Vector((sx - 6, 48.0, 6.0)), 0.12, segs=6)
+    _mesh_from_bm("Cruise_MooringLines", bm_rp, mat_matte("#2E3538", roughness=0.8, name="Mat_Hawser"), col)
+
+    # 3. 50mm lateral tracking camera moving LEFT across pier railings: starts filled with white cabin rows,
+    #    then unveils the dramatic curved white bow, mooring lines & tiered stern decks pressed to right!
+    cam, focus = create_cinema_camera(
+        name="Cam_Shot13",
+        lens_mm=50.0,
+        location=(22.0, 1.0, 4.4),
+        target=(20.0, 58.0, 17.5),
+        fstop=5.6,
+        use_dof=False,
+        clip_start=0.2,
+        clip_end=1500.0,
+    )
+    keyframe_transform(cam, 1, location=(24.0, 1.0, 4.4), interpolation="LINEAR")
+    keyframe_transform(cam, n_frames, location=(-28.0, 0.5, 4.6), interpolation="LINEAR")
+    keyframe_transform(focus, 1, location=(22.0, 58.0, 17.5), interpolation="LINEAR")
+    keyframe_transform(focus, n_frames, location=(-14.0, 58.0, 15.0), interpolation="LINEAR")
+    return cam
+
+
+def build_shot_14(scene: bpy.types.Scene) -> bpy.types.Object:
+    """Shot 14 (00:52-00:56, 4s / 120f, 32mm): 仓库长出一座小山 — Yangpu Riverside Green Hill (绿之丘)."""
+    setup_act_lighting(scene, act=3, sun_azimuth_deg=85.0, enable_volume=False)
+    col = ensure_collection("GreenHill")
+    n_frames = scene.frame_end  # 120
+
+    m_conc = mat_matte("#7C8488", roughness=0.82, name="Mat_GreenHillConcrete")
+    m_col_dark = mat_matte("#545D63", roughness=0.85, name="Mat_GreenHillPillar")
+    m_rail = mat_painted_metal("#24313C", roughness=0.4, metallic=0.7, name="Mat_GreenHillRail")
+    m_tree = mat_matte("#486948", roughness=0.78, name="Mat_GreenHillTrees")
+
+    # Distant Huangpu river glimpse on left horizon
+    bm_rv = bmesh.new()
+    bmesh.ops.create_grid(bm_rv, x_segments=12, y_segments=12, size=500.0, matrix=Matrix.Translation((-160, 160, -1.5)))
+    _mesh_from_bm("YangpuRiver", bm_rv, mat_water("#243A4A", wave_scale=1.6, bump_strength=0.16, animate_frames=(1, n_frames)), col)
+
+    # 1. Iconic terraced cantilevered concrete warehouse ("Green Hill" / 绿之丘): 4 stepped planted decks!
+    bm_c = bmesh.new()
+    bm_p = bmesh.new()
+    bm_r = bmesh.new()
+    bm_t = bmesh.new()
+    rng = random.Random(1414)
+    for lvl in range(4):
+        z = lvl * 3.6
+        w = 30.0 - lvl * 5.2
+        cx = 2.0 + lvl * 2.6  # Steps up toward the right continuing Shot 13's cruise deck silhouette!
+        bmesh.ops.create_cube(bm_c, size=1.0, matrix=Matrix.Translation((cx, 12.0, z + 0.35)) @ Matrix.Diagonal((w, 12.0, 0.7, 1)))
+        # Open raw industrial grid columns supporting each terrace
+        for px in range(int(cx - w * 0.45), int(cx + w * 0.46), 5):
+            bmesh.ops.create_cube(bm_p, size=1.0, matrix=Matrix.Translation((px, 6.8, z + 1.8)) @ Matrix.Diagonal((0.55, 0.55, 3.6, 1)))
+        # Glass/steel terrace balcony handrail
+        bmesh.ops.create_cube(bm_r, size=1.0, matrix=Matrix.Translation((cx, 6.1, z + 1.45)) @ Matrix.Diagonal((w, 0.08, 0.9, 1)))
+        # Lush rooftop tree crowns growing right out of the concrete warehouse setbacks!
+        for tx in range(int(cx - w * 0.4), int(cx + w * 0.4), 4):
+            bmesh.ops.create_icosphere(
+                bm_t, subdivisions=2, radius=rng.uniform(1.5, 2.3),
+                matrix=Matrix.Translation((tx, 9.5 + rng.uniform(-1.5, 2.0), z + 2.4)) @ Matrix.Diagonal((1.15, 1.0, 0.85, 1)),
+            )
+    _mesh_from_bm("GreenHill_Slabs", bm_c, m_conc, col, smooth=False)
+    _mesh_from_bm("GreenHill_Columns", bm_p, m_col_dark, col, smooth=False)
+    _mesh_from_bm("GreenHill_Rails", bm_r, m_rail, col, smooth=False)
+    _mesh_from_bm("GreenHill_Trees", bm_t, m_tree, col)
+
+    # 2. Jogger emerging from behind concrete column & running right across ground terrace
+    runner = build_commuter_figure("YangpuRunner", jacket_hex="#B45143", pants_hex="#1E2833", height=1.74, location=(-5.0, 8.2, 0.7), rotation_z_deg=-90.0)
+    for f in range(1, n_frames + 1, 3):
+        t = (f - 1) / 30.0
+        rx = -5.5 + t * 4.4
+        rbob = 0.055 * abs(math.sin(t * 9.5))
+        keyframe_transform(runner["root"], f, location=(rx, 8.2, 0.7 + rbob), rotation_euler=(0, 0, math.radians(-90)), interpolation="LINEAR")
+        strd = math.radians(32.0 * math.sin(t * 9.5))
+        keyframe_transform(runner["leg_l"], f, rotation_euler=(strd, 0, 0), interpolation="LINEAR")
+        keyframe_transform(runner["leg_r"], f, rotation_euler=(-strd, 0, 0), interpolation="LINEAR")
+
+    # 3. Reader leaning calmly by the 2nd-floor balcony railing overlooking the river
+    reader = build_commuter_figure("YangpuReader", jacket_hex="#334B5E", pants_hex="#1A242E", hair_bun=True, height=1.65, location=(4.2, 6.9, 4.3), rotation_z_deg=165.0)
+    keyframe_transform(reader["head"], 1, rotation_euler=(math.radians(18.0), 0.0, 0.0))
+
+    # 4. 32mm oblique ascending camera framing the FULL terraced Green Hill silhouette, runner & river!
+    cam, focus = create_cinema_camera(
+        name="Cam_Shot14",
+        lens_mm=32.0,
+        location=(-14.0, -18.0, 4.2),
+        target=(2.0, 10.0, 6.2),
+        fstop=5.6,
+        use_dof=False,
+        clip_start=0.1,
+        clip_end=800.0,
+    )
+    keyframe_transform(cam, 1, location=(-14.0, -18.0, 4.2))
+    keyframe_transform(cam, 78, location=(-6.5, -15.5, 7.6))
+    keyframe_transform(cam, n_frames, location=(-4.5, -14.8, 8.0))
+    keyframe_transform(focus, 1, location=(1.5, 10.0, 5.8))
+    keyframe_transform(focus, n_frames, location=(4.0, 10.0, 7.2))
+    return cam
+
+
+def build_shot_18(scene: bpy.types.Scene) -> bpy.types.Object:
+    """Shot 18 (01:08-01:12, 4s / 120f, 75mm): 给江风留一个音 — Peace Hotel jazz trumpet valves & tapping shoes."""
+    setup_act_lighting(scene, act=3, enable_volume=False)
+    scene.world.node_tree.nodes.get("Background").inputs["Strength"].default_value = 0.03
+    col = ensure_collection("JazzLounge")
+    n_frames = scene.frame_end  # 120
+
+    m_brass = mat_painted_metal("#E4B65E", roughness=0.12, metallic=1.0, name="Mat_TrumpetBrass")
+    m_mahogany = mat_wood("#3B2118", roughness=0.42, name="Mat_LoungeMahogany")
+    m_bass_wood = mat_wood("#6E3B23", roughness=0.32, name="Mat_DoubleBassWood")
+    m_shoe = mat_matte("#1A181C", roughness=0.35, name="Mat_JazzShoe")
+    m_lamp = mat_emissive("#FFCA78", strength=8.0, name="Mat_JazzSconce")
+
+    # Warm intimate Art Deco jazz lounge lighting (golden spotlight on brass trumpet + warm lounge floor & bass glow!)
+    add_light("JazzTrumpetKey", "SPOT", location=(-0.35, -0.75, 2.3), rotation_deg=(40, -16, 0), energy=220.0, color_hex="#FFD48A", size=0.22, spot_size_deg=48.0)
+    add_light("JazzWarmFill", "AREA", location=(0.8, 0.8, 2.3), rotation_deg=(-25, 15, 0), energy=260.0, color_hex="#F0AA5E", size=2.2)
+    add_light("JazzFloorWarm", "POINT", location=(0.1, 1.8, 1.1), energy=95.0, color_hex="#FFC475", size=0.45)
+
+    # Dark mahogany wall paneling & warm floor
+    bm_rm = bmesh.new()
+    bmesh.ops.create_cube(bm_rm, size=1.0, matrix=Matrix.Translation((0, 3.8, 1.6)) @ Matrix.Diagonal((8.0, 0.2, 3.6, 1)))
+    bmesh.ops.create_cube(bm_rm, size=1.0, matrix=Matrix.Translation((-2.2, 1.5, 1.6)) @ Matrix.Diagonal((0.2, 5.5, 3.6, 1)))
+    bmesh.ops.create_cube(bm_rm, size=1.0, matrix=Matrix.Translation((0, 1.5, 0.0)) @ Matrix.Diagonal((8.0, 6.0, 0.1, 1)))
+    _mesh_from_bm("Lounge_Panelling", bm_rm, m_mahogany, col, smooth=False)
+
+    bm_sc = bmesh.new()
+    bmesh.ops.create_icosphere(bm_sc, subdivisions=2, radius=0.14, matrix=Matrix.Translation((-1.6, 3.5, 2.1)))
+    bmesh.ops.create_icosphere(bm_sc, subdivisions=2, radius=0.14, matrix=Matrix.Translation((1.8, 3.5, 2.1)))
+    _mesh_from_bm("Lounge_Sconces", bm_sc, m_lamp, col)
+
+    # 1. Hero gleaming brass jazz trumpet (horizontally angled across foreground at Z = 1.42m) with 3 animating valves!
+    tr_root = bpy.data.objects.new("Trumpet_Root", None)
+    link_obj(tr_root, col)
+    tr_root.location = Vector((-0.08, 0.35, 1.42))
+    tr_root.rotation_euler = (math.radians(-4.0), math.radians(6.0), math.radians(-18.0))
+
+    bm_tr = bmesh.new()
+    # Leadpipe, lower loop, and iconic flared golden bell!
+    _add_tube(bm_tr, Vector((-0.26, 0, 0.02)), Vector((0.18, 0, 0.02)), 0.008, segs=16)
+    _add_tube(bm_tr, Vector((-0.14, 0, -0.025)), Vector((0.16, 0, -0.025)), 0.008, segs=16)
+    # Flared trumpet bell cone (r = 0.011 -> 0.064)
+    bmesh.ops.create_cone(
+        bm_tr, cap_ends=False, segments=32, radius1=0.011, radius2=0.064, depth=0.17,
+        matrix=Matrix.Translation((0.25, 0.0, 0.02)) @ Matrix.Rotation(math.radians(90), 4, "Y"),
+    )
+    # 3 vertical valve casings
+    for vx in (-0.04, 0.0, 0.04):
+        _add_tube(bm_tr, Vector((vx, 0, -0.045)), Vector((vx, 0, 0.055)), 0.011, segs=14)
+    _mesh_from_bm("Trumpet_Body", bm_tr, m_brass, col, parent=tr_root)
+
+    # 3 individual piston buttons animating in sync with the 4-note Shanghai motif (D - D - F# - A)!
+    valves = []
+    for idx, vx in enumerate((-0.04, 0.0, 0.04)):
+        vp = bpy.data.objects.new(f"Valve_{idx}", None)
+        link_obj(vp, col)
+        vp.parent = tr_root
+        vp.location = Vector((vx, 0.0, 0.065))
+        bm_v = bmesh.new()
+        _add_tube(bm_v, Vector((0, 0, -0.01)), Vector((0, 0, 0.018)), 0.004, segs=10)
+        bmesh.ops.create_cone(bm_v, cap_ends=True, segments=16, radius1=0.009, radius2=0.009, depth=0.005, matrix=Matrix.Translation((0, 0, 0.019)))
+        _mesh_from_bm(f"ValveCap_{idx}", bm_v, m_brass, col, parent=vp)
+        valves.append(vp)
+
+    # Fingerings on D-D-F#-A motif beats (120 BPM = 15 frames/beat)
+    fingering = [(1, (1, 0, 1)), (16, (1, 0, 1)), (31, (0, 1, 0)), (46, (1, 1, 0)), (75, (0, 0, 0)), (120, (0, 0, 0))]
+    for f, states in fingering:
+        for vp, st in zip(valves, states):
+            z_off = 0.053 if st else 0.068
+            keyframe_transform(vp, f, location=(vp.location.x, 0.0, z_off))
+
+    # 2. Swaying upright double bass in warm midground bokeh
+    bass = bpy.data.objects.new("DoubleBass_Root", None)
+    link_obj(bass, col)
+    bass.location = Vector((0.75, 2.35, 0.0))
+    bm_bs = bmesh.new()
+    bmesh.ops.create_icosphere(bm_bs, subdivisions=2, radius=0.28, matrix=Matrix.Translation((0, 0, 0.72)) @ Matrix.Diagonal((1.05, 0.55, 1.35, 1)))
+    bmesh.ops.create_icosphere(bm_bs, subdivisions=2, radius=0.22, matrix=Matrix.Translation((0, 0, 1.15)) @ Matrix.Diagonal((0.95, 0.50, 1.05, 1)))
+    _add_tube(bm_bs, Vector((0, 0, 1.25)), Vector((0, 0, 1.95)), 0.032, segs=10)
+    _mesh_from_bm("DoubleBass_Mesh", bm_bs, m_bass_wood, col, parent=bass)
+    for f in range(1, n_frames + 1, 10):
+        t = (f - 1) / 30.0
+        keyframe_transform(bass, f, rotation_euler=(0.0, math.radians(5.5 * math.sin(t * 2.4)), math.radians(-18.0)))
+
+    # 3. Two listeners' shoes tapping in background (second tap lags half a beat per script!)
+    shoes = []
+    for idx, sx in enumerate((-0.42, -0.05)):
+        sp = bpy.data.objects.new(f"ListenerShoe_{idx}", None)
+        link_obj(sp, col)
+        sp.location = Vector((sx, 2.55, 0.08))
+        bm_sh = bmesh.new()
+        bmesh.ops.create_icosphere(bm_sh, subdivisions=2, radius=0.065, matrix=Matrix.Translation((0, -0.09, 0.0)) @ Matrix.Diagonal((0.75, 2.1, 0.55, 1)))
+        _mesh_from_bm(f"ShoeMesh_{idx}", bm_sh, m_shoe, col, parent=sp)
+        shoes.append(sp)
+    for f in range(1, n_frames + 1, 2):
+        t = (f - 1) / 30.0
+        tap1 = max(0.0, math.sin(t * math.pi * 2.0)) ** 3 * 16.0
+        tap2 = max(0.0, math.sin((t - 0.14) * math.pi * 2.0)) ** 3 * 15.0  # Slight charming half-beat lag!
+        keyframe_transform(shoes[0], f, rotation_euler=(math.radians(tap1), 0.0, 0.0))
+        keyframe_transform(shoes[1], f, rotation_euler=(math.radians(tap2), 0.0, 0.0))
+
+    # 4. 75mm camera sliding past glowing golden trumpet bell, keeping brass silhouette while racking to bass & shoes!
+    cam, aim, dof = create_aim_and_focus_rig(
+        name="Cam_Shot18",
+        lens_mm=75.0,
+        location=(-0.38, -0.45, 1.48),
+        aim_target=(0.05, 1.5, 1.32),
+        focus_point=(-0.05, 0.35, 1.42),
+        fstop=2.0,
+        clip_start=0.02,
+        clip_end=50.0,
+    )
+    keyframe_transform(cam, 1, location=(-0.34, -0.52, 1.46))
+    keyframe_transform(cam, n_frames, location=(0.08, -0.45, 1.38))
+    keyframe_transform(aim, 1, location=(0.02, 0.45, 1.42))
+    keyframe_transform(aim, n_frames, location=(0.25, 2.35, 0.92))
+    keyframe_transform(dof, 1, location=(-0.05, 0.35, 1.42))
+    keyframe_transform(dof, 48, location=(0.15, 0.38, 1.42))
+    keyframe_transform(dof, 95, location=(0.35, 2.35, 0.85))
+    keyframe_transform(dof, n_frames, location=(0.35, 2.35, 0.85))
+    return cam
 
 
 def _mesh_from_bm(

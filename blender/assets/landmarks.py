@@ -728,17 +728,17 @@ def build_nanpu_spiral(
     root = bpy.data.objects.new("NanpuSpiral_Root", None)
     link_obj(root, col)
 
-    m_asphalt = mat_matte("#1C2532", roughness=0.72, name="Mat_NanpuAsphalt")
-    m_rail = mat_painted_metal("#4A5D73", roughness=0.45, metallic=0.65, name="Mat_NanpuGuardrail")
-    m_pillar = mat_matte("#273546", roughness=0.82, name="Mat_NanpuPillar")
-    m_park = mat_matte("#0E1D21", roughness=0.92, name="Mat_NanpuPark")
-    m_lamp = mat_emissive("#FFC97A", strength=12.0, name="Mat_NanpuLamp")
-    m_lane = mat_emissive("#9AB4CC", strength=0.65, base_hex="#B5C6D6", name="Mat_LaneMarking")
+    m_asphalt = mat_matte("#2C3B4F", roughness=0.64, name="Mat_NanpuAsphalt")
+    m_rail = mat_emissive("#E8B978", strength=1.4, base_hex="#8E7B64", roughness=0.45, name="Mat_NanpuGuardrail")
+    m_pillar = mat_matte("#314257", roughness=0.80, name="Mat_NanpuPillar")
+    m_park = mat_matte("#193035", roughness=0.88, name="Mat_NanpuPark")
+    m_lamp = mat_emissive("#FFD288", strength=14.0, name="Mat_NanpuLamp")
+    m_lane = mat_emissive("#B9D0E5", strength=1.2, base_hex="#C6D6E5", name="Mat_LaneMarking")
 
-    # Dark ground & central landscaped park circle
+    # Illuminated urban night ground & central landscaped park circle
     bm_g = bmesh.new()
-    bmesh.ops.create_grid(bm_g, x_segments=8, y_segments=8, size=180.0, matrix=Matrix.Translation((0, 0, -0.2)))
-    _mesh_from_bm("Nanpu_Ground", bm_g, mat_matte("#09131F", roughness=0.9, name="Mat_CityNightGround"), col, parent=root)
+    bmesh.ops.create_grid(bm_g, x_segments=8, y_segments=8, size=240.0, matrix=Matrix.Translation((0, 0, -0.2)))
+    _mesh_from_bm("Nanpu_Ground", bm_g, mat_matte("#142235", roughness=0.85, name="Mat_CityNightGround"), col, parent=root)
 
     bm_pk = bmesh.new()
     _add_cyl(bm_pk, (0, 0, 0.4), 34.0, 34.0, 0.8, segs=48)

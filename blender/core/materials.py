@@ -252,6 +252,15 @@ def mat_brick(
         return bpy.data.materials[name]
     mat, nt, bsdf = _new_mat(name)
     tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["Object"], sep.inputs["Vector"])
+    add_xy = nt.nodes.new("ShaderNodeMath")
+    add_xy.operation = "ADD"
+    nt.links.new(sep.outputs["X"], add_xy.inputs[0])
+    nt.links.new(sep.outputs["Y"], add_xy.inputs[1])
+    comb = nt.nodes.new("ShaderNodeCombineXYZ")
+    nt.links.new(add_xy.outputs["Value"], comb.inputs["X"])
+    nt.links.new(sep.outputs["Z"], comb.inputs["Y"])
 
     brick = nt.nodes.new("ShaderNodeTexBrick")
     brick.offset = 0.5
@@ -263,7 +272,7 @@ def mat_brick(
     brick.inputs["Mortar Smooth"].default_value = 0.25
     brick.inputs["Brick Width"].default_value = 0.55
     brick.inputs["Row Height"].default_value = 0.22
-    nt.links.new(tc.outputs["Object"], brick.inputs["Vector"])
+    nt.links.new(comb.outputs["Vector"], brick.inputs["Vector"])
 
     # Multiply with Ambient Occlusion for crisp mortar/corner grounding
     ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
