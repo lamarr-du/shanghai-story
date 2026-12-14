@@ -1,100 +1,50 @@
-"""Core Blender scene setup, timing table, AgX color pipeline, and render profiles."""
+"""Clean bpy scenes and the common AgX and rendering setup."""
+
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
-from pathlib import Path
-from typing import Literal
 import bpy
+from .timing import (
+    CYCLES_HERO_SHOTS,
+    FPS,
+    FRAMES_ROOT,
+    LENGTHS,
+    PROFILES,
+    ROOT_DIR,
+    TOTAL_FRAMES,
+    TOTAL_SECONDS,
+    RenderProfile,
+    default_engine_for_shot,
+    shot_duration,
+    shot_frame_count,
+    shot_global_start_frame,
+    shot_start_second,
+)
 
-# Exact 30-shot durations (seconds) matching frame.py & score.py (total = 120s = 3600 frames @ 30fps)
-LENGTHS: list[int] = [
-    3, 5, 3, 5, 4,   # Act I   (01-05): 20s
-    4, 5, 4, 4, 3, 3, 5,  # Act II  (06-12): 28s
-    4, 4, 4, 3, 5, 4,     # Act III (13-18): 24s
-    4, 4, 3, 5,           # Act IV  (19-22): 16s
-    5, 3, 4, 4, 4, 4,     # Act V   (23-28): 24s
-    3, 5,                 # Act VI  (29-30): 8s
+
+# Re-export the historical bpy-facing API while the compositor imports timing directly.
+__all__ = [
+    "CYCLES_HERO_SHOTS",
+    "FPS",
+    "FRAMES_ROOT",
+    "LENGTHS",
+    "PROFILES",
+    "ROOT_DIR",
+    "TOTAL_FRAMES",
+    "TOTAL_SECONDS",
+    "RenderProfile",
+    "default_engine_for_shot",
+    "shot_duration",
+    "shot_frame_count",
+    "shot_global_start_frame",
+    "shot_start_second",
+    "configure_cycles_device",
+    "init_scene",
+    "ensure_collection",
+    "link_obj",
+    "set_smooth_keyframe",
+    "damped_step",
 ]
-FPS: int = 30
-TOTAL_SECONDS: int = sum(LENGTHS)
-TOTAL_FRAMES: int = TOTAL_SECONDS * FPS
-
-# Shots designated as Cycles Hero shots (reflections, refractions, macro metal/glass, night vistas)
-CYCLES_HERO_SHOTS: set[int] = {1, 3, 5, 16, 17, 23, 27, 28, 29}
-
-ROOT_DIR: Path = Path(__file__).resolve().parents[2]
-FRAMES_ROOT: Path = ROOT_DIR / "work" / "frames"
-
-
-@dataclass(frozen=True)
-class RenderProfile:
-    name: str
-    width: int
-    height: int
-    cycles_samples: int
-    eevee_samples: int
-    color_depth: str  # "8" or "16"
-    use_denoising: bool
-    adaptive_threshold: float
-    motion_blur: bool
-
-
-PROFILES: dict[str, RenderProfile] = {
-    "draft": RenderProfile(
-        name="draft",
-        width=960,
-        height=540,
-        cycles_samples=20,
-        eevee_samples=16,
-        color_depth="8",
-        use_denoising=True,
-        adaptive_threshold=0.04,
-        motion_blur=False,
-    ),
-    "preview": RenderProfile(
-        name="preview",
-        width=1920,
-        height=1080,
-        cycles_samples=36,
-        eevee_samples=24,
-        color_depth="8",
-        use_denoising=True,
-        adaptive_threshold=0.025,
-        motion_blur=True,
-    ),
-    "final": RenderProfile(
-        name="final",
-        width=3840,
-        height=2160,
-        cycles_samples=64,
-        eevee_samples=36,
-        color_depth="8",
-        use_denoising=True,
-        adaptive_threshold=0.02,
-        motion_blur=True,
-    ),
-}
-
-
-def shot_start_second(shot_num: int) -> int:
-    return sum(LENGTHS[: shot_num - 1])
-
-
-def shot_duration(shot_num: int) -> int:
-    return LENGTHS[shot_num - 1]
-
-
-def shot_frame_count(shot_num: int) -> int:
-    return LENGTHS[shot_num - 1] * FPS
-
-
-def shot_global_start_frame(shot_num: int) -> int:
-    return shot_start_second(shot_num) * FPS
-
-
-def default_engine_for_shot(shot_num: int) -> Literal["CYCLES", "BLENDER_EEVEE_NEXT"]:
-    return "CYCLES" if shot_num in CYCLES_HERO_SHOTS else "BLENDER_EEVEE_NEXT"
 
 
 def configure_cycles_device(scene: bpy.types.Scene, device_pref: str = "auto") -> str:
@@ -126,7 +76,7 @@ def configure_cycles_device(scene: bpy.types.Scene, device_pref: str = "auto") -
             ):
                 return None
             for d in prefs.devices:
-                d.use = (d.type == backend)
+                d.use = d.type == backend
             scene.cycles.device = "GPU"
             return f"{backend} ({gpu_devs[0].name})"
         except Exception:
@@ -160,6 +110,7 @@ def init_scene(
     device: str = "auto",
     look: str = "AgX - Medium High Contrast",
     exposure: float = 0.0,
+    samples: int | None = None,
 ) -> bpy.types.Scene:
     """Reset Blender to a clean empty scene and apply unified color, timing & render settings."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -167,6 +118,8 @@ def init_scene(
 
     prof = PROFILES[profile_name]
     n_frames = shot_frame_count(shot_num)
+    if samples is not None and samples < 1:
+        raise ValueError("samples must be positive")
 
     # Timeline (1-based Blender frames: 1 .. n_frames)
     scene.render.fps = FPS
@@ -214,7 +167,7 @@ def init_scene(
 
     if resolved_engine == "CYCLES":
         used_dev = configure_cycles_device(scene, device)
-        scene.cycles.samples = prof.cycles_samples
+        scene.cycles.samples = samples or prof.cycles_samples
         scene.cycles.use_adaptive_sampling = True
         scene.cycles.adaptive_threshold = prof.adaptive_threshold
         scene.cycles.use_denoising = prof.use_denoising
@@ -223,8 +176,8 @@ def init_scene(
         scene.render.use_persistent_data = True
         if hasattr(scene.cycles, "use_auto_tile"):
             scene.cycles.use_auto_tile = prof.width > 2560
-        scene.cycles.max_bounces = 8
-        scene.cycles.diffuse_bounces = 3
+        scene.cycles.max_bounces = 5 if profile_name == "scout" else 8
+        scene.cycles.diffuse_bounces = 1 if profile_name == "scout" else 3
         scene.cycles.glossy_bounces = 4
         scene.cycles.transmission_bounces = 6
         scene.cycles.transparent_max_bounces = 8
@@ -233,10 +186,12 @@ def init_scene(
         scene.cycles.sample_clamp_indirect = 6.0
         scene.cycles.use_light_tree = True
         if os.environ.get("SH_VERBOSE"):
-            print(f"[scene] Shot {shot_num:02d} -> CYCLES on {used_dev}, {prof.width}x{prof.height}, {prof.cycles_samples}spp")
+            print(
+                f"[scene] Shot {shot_num:02d} -> CYCLES on {used_dev}, {prof.width}x{prof.height}, {scene.cycles.samples}spp"
+            )
     else:
         if hasattr(scene.eevee, "taa_render_samples"):
-            scene.eevee.taa_render_samples = prof.eevee_samples
+            scene.eevee.taa_render_samples = samples or prof.eevee_samples
         if hasattr(scene.eevee, "use_raytracing"):
             scene.eevee.use_raytracing = True
         if hasattr(scene.eevee, "use_gtao"):
@@ -246,7 +201,9 @@ def init_scene(
         if hasattr(scene.eevee, "volumetric_tile_size"):
             scene.eevee.volumetric_tile_size = "4"
         if os.environ.get("SH_VERBOSE"):
-            print(f"[scene] Shot {shot_num:02d} -> EEVEE_NEXT, {prof.width}x{prof.height}, {prof.eevee_samples}spp")
+            print(
+                f"[scene] Shot {shot_num:02d} -> EEVEE_NEXT, {prof.width}x{prof.height}, {samples or prof.eevee_samples}spp"
+            )
 
     return scene
 
@@ -272,7 +229,9 @@ def link_obj(obj: bpy.types.Object, collection: bpy.types.Collection | None = No
     return obj
 
 
-def set_smooth_keyframe(obj: bpy.types.Object, data_path: str, frame: int, interpolation: str = "BEZIER") -> None:
+def set_smooth_keyframe(
+    obj: bpy.types.Object, data_path: str, frame: int, interpolation: str = "BEZIER"
+) -> None:
     """Insert keyframe and configure smooth Bezier handles."""
     obj.keyframe_insert(data_path=data_path, frame=frame)
     if obj.animation_data and obj.animation_data.action:
@@ -297,5 +256,6 @@ def damped_step(t: float, t0: float, t1: float, overshoot: float = 0.04) -> floa
     s = u * u * (3.0 - 2.0 * u)
     if overshoot > 0.0:
         import math
+
         s += overshoot * math.sin(math.pi * u) * math.sin(math.pi * u * 1.45) * (1.0 - u)
     return max(0.0, min(1.0 + overshoot, s))

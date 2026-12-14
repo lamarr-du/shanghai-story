@@ -1,4 +1,5 @@
 """Nature & ecological 3D assets: metasequoia forest, articulated egret, Geometry Nodes Dongtan flock, reeds, sycamore trees, rice field."""
+
 from __future__ import annotations
 
 import math
@@ -39,7 +40,9 @@ def _mesh_from_bm(
     return obj
 
 
-def _add_tube(bm: bmesh.types.BMesh, p0: Vector, p1: Vector, r0: float, r1: float, segs: int = 12) -> None:
+def _add_tube(
+    bm: bmesh.types.BMesh, p0: Vector, p1: Vector, r0: float, r1: float, segs: int = 12
+) -> None:
     vec = p1 - p0
     if vec.length < 1e-6:
         return
@@ -153,7 +156,9 @@ def build_egret(
     # Sleek aerodynamic torso + tail plume
     bm_b = bmesh.new()
     bmesh.ops.create_icosphere(
-        bm_b, subdivisions=3, radius=0.14,
+        bm_b,
+        subdivisions=3,
+        radius=0.14,
         matrix=Matrix.Translation((0.0, 0.0, 0.0)) @ Matrix.Diagonal((2.15, 0.85, 0.90, 1.0)),
     )
     # Tail feather fan
@@ -177,8 +182,8 @@ def build_egret(
     for i in range(n_neck + 1):
         u = i / n_neck
         mu = 1.0 - u
-        pt = (mu**3)*p0 + 3*(mu**2)*u*p1 + 3*mu*(u**2)*p2 + (u**3)*p3
-        tan = (3*(mu**2)*(p1-p0) + 6*mu*u*(p2-p1) + 3*(u**2)*(p3-p2)).normalized()
+        pt = (mu**3) * p0 + 3 * (mu**2) * u * p1 + 3 * mu * (u**2) * p2 + (u**3) * p3
+        tan = (3 * (mu**2) * (p1 - p0) + 6 * mu * u * (p2 - p1) + 3 * (u**2) * (p3 - p2)).normalized()
         side = Vector((0, 1, 0))
         nrm = side.cross(tan).normalized()
         rad = 0.044 * (1.0 - 0.42 * u) + 0.008 * math.sin(u * math.pi)
@@ -193,7 +198,9 @@ def build_egret(
         prev_ring = ring
     bmesh.ops.recalc_face_normals(bm_n, faces=bm_n.faces)
     bmesh.ops.create_icosphere(
-        bm_n, subdivisions=3, radius=0.044,
+        bm_n,
+        subdivisions=3,
+        radius=0.044,
         matrix=Matrix.Translation((0.305, 0.0, 0.252)) @ Matrix.Diagonal((1.42, 0.85, 0.82, 1.0)),
     )
     _mesh_from_bm(f"{name}_NeckHead", bm_n, m_white, col, parent=neck_pivot)
@@ -284,7 +291,9 @@ def build_egret(
                 bm_lg,
                 Vector((-0.14, 0, -0.52)),
                 Vector((-0.14 + 0.08 * math.cos(toe_ang), 0.06 * math.sin(toe_ang), -0.56)),
-                0.004, 0.002, 6,
+                0.004,
+                0.002,
+                6,
             )
         _mesh_from_bm(f"{name}_{lname}_Mesh", bm_lg, m_leg, col, parent=lp)
         legs[lname] = lp
@@ -310,32 +319,9 @@ def build_dongtan_bird_flock_gn(
     col = col or ensure_collection("DongtanFlock")
     rng = random.Random(1320)
 
-    # 1. Create low-poly prototype waterbird mesh (two-tone dorsal/ventral shader!)
-    bm_bird = bmesh.new()
-    # Fuselage along +X
-    bmesh.ops.create_icosphere(
-        bm_bird, subdivisions=1, radius=0.22,
-        matrix=Matrix.Diagonal((2.2, 0.45, 0.35, 1.0)),
-    )
-    # Swept dihedral V-wings (top surface at z > +0.015 -> dark grey-brown; bottom at z < -0.015 -> gleaming white!)
-    for sgn in (-1.0, 1.0):
-        # Upper & lower triangulated wing wedge
-        v0 = bm_bird.verts.new((0.22, 0.0, 0.025))
-        v1 = bm_bird.verts.new((-0.18, 0.0, 0.022))
-        v2 = bm_bird.verts.new((-0.10, sgn * 1.15, 0.14))
-        v3 = bm_bird.verts.new((0.06, sgn * 0.60, 0.10))
-        b0 = bm_bird.verts.new((0.22, 0.0, -0.025))
-        b1 = bm_bird.verts.new((-0.18, 0.0, -0.022))
-        b2 = bm_bird.verts.new((-0.10, sgn * 1.15, 0.10))
-        b3 = bm_bird.verts.new((0.06, sgn * 0.60, 0.06))
-        if sgn > 0:
-            bm_bird.faces.new((v0, v3, v2, v1))
-            bm_bird.faces.new((b0, b1, b2, b3))
-        else:
-            bm_bird.faces.new((v0, v1, v2, v3))
-            bm_bird.faces.new((b0, b3, b2, b1))
-    bmesh.ops.recalc_face_normals(bm_bird, faces=bm_bird.faces)
-    bird_proto = _mesh_from_bm("DongtanBird_Proto", bm_bird, mat_flock_bird(), col, smooth=False)
+    from blender.shots.wetlands import shorebird
+
+    bird_proto = shorebird(col)
     # Hide prototype far below mudflats so only Geometry Nodes instances appear
     bird_proto.location = (0.0, 0.0, -200.0)
     bird_proto.hide_render = True
@@ -351,9 +337,9 @@ def build_dongtan_bird_flock_gn(
         y_ribbon = 56.0 + 18.0 * math.sin(u * math.pi * 1.4) + rng.gauss(0.0, 11.0)
         z = 9.5 + 5.5 * math.sin(u * math.pi) + rng.gauss(0.0, 2.2)
         # 7% trailing stragglers who turn noticeably later (matching Script Shot 12!)
-        is_straggler = (i % 15 == 0)
-        delay = u * 1.85 + rng.uniform(-0.12, 0.16) + (0.65 if is_straggler else 0.0)
-        v = bm_pts.verts.new((x, y_ribbon, max(4.5, z)))
+        is_straggler = i % 15 == 0
+        delay = max(0.0, u * 1.85 + rng.uniform(-0.12, 0.16)) + (0.65 if is_straggler else 0.0)
+        bm_pts.verts.new((x, y_ribbon, max(4.5, z)))
         verts_data.append((delay, rng.uniform(0.78, 1.25), rng.uniform(0.0, 6.28)))
 
     mesh_pts = bpy.data.meshes.new("DongtanFlock_EmitterMesh")
@@ -488,6 +474,7 @@ def build_dongtan_bird_flock_gn(
     n_rot = ng.nodes.new("ShaderNodeCombineXYZ")
     ng.links.new(n_roll.outputs["Value"], n_rot.inputs["X"])
     ng.links.new(n_yaw.outputs["Value"], n_rot.inputs["Z"])
+    ng.links.new(n_bob_z.outputs["Value"], n_rot.inputs["Y"])
 
     # Uniform scale vector from bird_scale attribute
     n_svec = ng.nodes.new("ShaderNodeCombineXYZ")
@@ -535,8 +522,15 @@ def build_metasequoia_grove(
             cz = 8.5 + k * ((h - 8.5) / 5.0)
             rad = (1.85 - 0.28 * k) * (r / 0.28)
             bmesh.ops.create_cone(
-                bm_l, cap_ends=True, segments=10, radius1=max(0.45, rad), radius2=0.12, depth=2.6,
-                matrix=Matrix.Translation((x + rng.uniform(-0.18, 0.18), y + rng.uniform(-0.18, 0.18), cz)),
+                bm_l,
+                cap_ends=True,
+                segments=10,
+                radius1=max(0.45, rad),
+                radius2=0.12,
+                depth=2.6,
+                matrix=Matrix.Translation(
+                    (x + rng.uniform(-0.18, 0.18), y + rng.uniform(-0.18, 0.18), cz)
+                ),
             )
 
     _mesh_from_bm("Metasequoia_Trunks", bm_t, m_bark, col, parent=root)

@@ -1,0 +1,334 @@
+{
+  "blender": "4.5.17 LTS",
+  "evaluated_frames": 3600,
+  "ok": true,
+  "shots": [
+    {
+      "shot": 1,
+      "frames": 90,
+      "visible_meshes": 31,
+      "moving_transforms": 9,
+      "metrics": {
+        "thumb_pad_to_lever_m": 0.01147084617508041
+      },
+      "failures": [],
+      "matched_camera_hand_and_boat": "7fdb52c8ed42815547969bdf6c6483d0551b6970db8d0673ccdd85423248a877"
+    },
+    {
+      "shot": 2,
+      "frames": 150,
+      "visible_meshes": 66,
+      "moving_transforms": 11,
+      "metrics": {},
+      "failures": []
+    },
+    {
+      "shot": 3,
+      "frames": 90,
+      "visible_meshes": 18,
+      "moving_transforms": 7,
+      "metrics": {},
+      "failures": []
+    },
+    {
+      "shot": 4,
+      "frames": 150,
+      "visible_meshes": 162,
+      "moving_transforms": 108,
+      "metrics": {
+        "wheelbase_error_m": 5.594290999333396e-07,
+        "axle_support_residual_m": 1.6689300552652497e-08,
+        "axle_phase_difference_rad": 0.0,
+        "horizontal_roll_error_m": 3.1280517553966547e-06,
+        "shoe_deck_residual_m": 0.002296939031255818,
+        "wrist_to_grip_m": 0.04813244634245425,
+        "Wukang_travel_m_range": 22.349999771118163,
+        "WukangFriend_travel_m_range": 20.859999618530274
+      },
+      "failures": []
+    },
+    {
+      "shot": 5,
+      "frames": 120,
+      "visible_meshes": 52,
+      "moving_transforms": 28,
+      "metrics": {},
+      "failures": []
+    },
+    {
+      "shot": 6,
+      "frames": 120,
+      "visible_meshes": 14,
+      "moving_transforms": 7,
+      "metrics": {},
+      "failures": []
+    },
+    {
+      "shot": 7,
+      "frames": 150,
+      "visible_meshes": 152,
+      "moving_transforms": 29,
+      "metrics": {
+        "minimum_arch_clearance_m": 3.762337111455617
+      },
+      "failures": []
+    },
+    {
+      "shot": 8,
+      "frames": 120,
+      "visible_meshes": 26,
+      "moving_transforms": 8,
+      "metrics": {},
+      "failures": []
+    },
+    {
+      "shot": 9,
+      "frames": 120,
+      "visible_meshes": 7,
+      "moving_transforms": 6,
+      "metrics": {
+        "wingtarget_ndc": 5.7220459481754915e-09
+      },
+      "failures": []
+    },
+    {
+      "shot": 10,
+      "frames": 90,
+      "visible_meshes": 17,
+      "moving_transforms": 17,
+      "metrics": {
+        "wingtarget_ndc": 5.987867307008007e-08
+      },
+      "failures": []
+    },
+    {
+      "shot": 11,
+      "frames": 90,
+      "visible_meshes": 6,
+      "moving_transforms": 7,
+      "metrics": {},
+      "failures": []
+    },
+    {
+      "shot": 12,
+      "frames": 150,
+      "visible_meshes": 3,
+      "moving_transforms": 2,
+      "metrics": {},
+      "failures": []
+    },
+    {
+      "shot": 13,
+      "frames": 120,
+      "visible_meshes": 57,
+      "moving_transforms": 8,
+      "metrics": {},
+      "failures": []
+    },
+    {
+      "shot": 14,
+      "frames": 120,
+      "visible_meshes": 46,
+      "moving_transforms": 22,
+      "metrics": {},
+      "failures": []
+    },
+    {
+      "shot": 15,
+      "frames": 120,
+      "visible_meshes": 22,
+      "moving_transforms": 19,
+      "metrics": {
+        "red_joins": 37,
+        "redjoin_max_px_UHD": 0.00038623809814453125
+      },
+      "failures": []
+    },
+    {
+      "shot": 16,
+      "frames": 90,
+      "visible_meshes": 44,
+      "moving_transforms": 12,
+      "metrics": {
+        "pivot_registration_m": 4.656612873077393e-10,
+        "turn_deg_range": 33.99999866940647,
+        "presser_lift_m_range": 0.009999999776482582
+      },
+      "failures": []
+    },
+    {
+      "shot": 17,
+      "frames": 150,
+      "visible_meshes": 47,
+      "moving_transforms": 38,
+      "metrics": {
+        "head_yaw_deg_range": 35.99999929424397
+      },
+      "failures": []
+    },
+    {
+      "shot": 18,
+      "frames": 120,
+      "visible_meshes": 12,
+      "moving_transforms": 10,
+      "metrics": {},
+      "failures": []
+    },
+    {
+      "shot": 19,
+      "frames": 120,
+      "visible_meshes": 45,
+      "moving_transforms": 24,
+      "metrics": {
+        "wheelbase_error_m": 3.964945234358197e-07,
+        "axle_support_residual_m": 1.6689300552652497e-08,
+        "axle_phase_difference_rad": 0.0,
+        "horizontal_roll_error_m": 5.668402005554185e-07,
+        "Bridge_travel_m_range": 6.910000019073487
+      },
+      "failures": []
+    },
+    {
+      "shot": 20,
+      "frames": 120,
+      "visible_meshes": 54,
+      "moving_transforms": 40,
+      "metrics": {},
+      "failures": []
+    },
+    {
+      "shot": 21,
+      "frames": 90,
+      "visible_meshes": 84,
+      "moving_transforms": 42,
+      "metrics": {
+        "wheelbase_error_m": 1.7157139420298506e-07,
+        "axle_support_residual_m": 7.629394532804312e-08,
+        "front_rise_m": 0.025999976396560653,
+        "rear_rise_m": 0.02600000619888304,
+        "axle_phase_difference_rad": 0.0,
+        "horizontal_roll_error_m": 3.3378601038691613e-07,
+        "front_y_m_range": 3.4626667499542236,
+        "rear_y_m_range": 3.4626667499542236,
+        "Board_travel_m_range": 3.4626667213439943,
+        "front_crossing_sec": 81.0001128551791,
+        "rear_crossing_sec": 81.74988716583607
+      },
+      "failures": []
+    },
+    {
+      "shot": 22,
+      "frames": 150,
+      "visible_meshes": 81,
+      "moving_transforms": 26,
+      "metrics": {
+        "gap_m_range": 0.5628013423368499
+      },
+      "failures": []
+    },
+    {
+      "shot": 23,
+      "frames": 150,
+      "visible_meshes": 20,
+      "moving_transforms": 4,
+      "metrics": {},
+      "failures": []
+    },
+    {
+      "shot": 24,
+      "frames": 90,
+      "visible_meshes": 43,
+      "moving_transforms": 22,
+      "metrics": {
+        "wheelbase_error_m": 1.7157139420298506e-07,
+        "axle_support_residual_m": 7.629394532804312e-08,
+        "front_rise_m": 0.025999976396560653,
+        "rear_rise_m": 0.02600000619888304,
+        "axle_phase_difference_rad": 0.0,
+        "horizontal_roll_error_m": 3.3378601038691613e-07,
+        "front_y_m_range": 3.4626667499542236,
+        "rear_y_m_range": 3.4626667499542236,
+        "Landing_travel_m_range": 3.4626667213439943,
+        "front_crossing_sec": 94.0001128551791,
+        "rear_crossing_sec": 94.74988716583607
+      },
+      "failures": []
+    },
+    {
+      "shot": 25,
+      "frames": 120,
+      "visible_meshes": 84,
+      "moving_transforms": 82,
+      "metrics": {
+        "visible_range": 1.0,
+        "frames_hidden": 58,
+        "visible_intervals": [
+          [
+            1,
+            16
+          ],
+          [
+            75,
+            120
+          ]
+        ]
+      },
+      "failures": []
+    },
+    {
+      "shot": 26,
+      "frames": 120,
+      "visible_meshes": 8,
+      "moving_transforms": 1,
+      "metrics": {
+        "star_u_range": 0.012919723987579346
+      },
+      "failures": []
+    },
+    {
+      "shot": 27,
+      "frames": 120,
+      "visible_meshes": 16,
+      "moving_transforms": 2,
+      "metrics": {},
+      "failures": []
+    },
+    {
+      "shot": 28,
+      "frames": 120,
+      "visible_meshes": 24,
+      "moving_transforms": 6,
+      "metrics": {},
+      "failures": []
+    },
+    {
+      "shot": 29,
+      "frames": 90,
+      "visible_meshes": 31,
+      "moving_transforms": 9,
+      "metrics": {
+        "thumb_pad_to_lever_m": 0.01147084617508041
+      },
+      "failures": [],
+      "matched_camera_hand_and_boat": "7fdb52c8ed42815547969bdf6c6483d0551b6970db8d0673ccdd85423248a877"
+    },
+    {
+      "shot": 30,
+      "frames": 150,
+      "visible_meshes": 103,
+      "moving_transforms": 54,
+      "metrics": {
+        "wheelbase_error_m": 1.1837250923907305e-06,
+        "axle_support_residual_m": 1.6689300552652497e-08,
+        "axle_phase_difference_rad": 0.0,
+        "horizontal_roll_error_m": 6.962157392820245e-06,
+        "planted_heel_error_m": 0.00031399913132190704,
+        "shoe_deck_residual_m": 0.002161427374418073,
+        "wrist_to_grip_m": 0.04813245735626518,
+        "FinaleHero_travel_m_range": 16.626685638427734,
+        "Other_travel_m_range": 19.012400436401368
+      },
+      "failures": []
+    }
+  ]
+}

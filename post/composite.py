@@ -16,6 +16,7 @@ Usage:
   # Build quick 30-shot contact sheet from rendered stills in work/stills/draft/
   python post/composite.py --stills-contact work/stills/draft --out work/contact-blender-draft.jpg
 """
+
 from __future__ import annotations
 
 import argparse
@@ -33,15 +34,16 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from blender.core.scene import FPS, LENGTHS, PROFILES
+from blender.core.timing import FPS, LENGTHS, PROFILES, TOTAL_SECONDS
+from blender.core.png import png_envelope
 
 # Exact title/subtitle schedule from Script Chapter 4 (zero text on Shots 23 & 28!)
 LABELS: dict[int, tuple[float, float, str, str]] = {
-    2:  (5.0,   7.5,   "中国  上海",       "SHANGHAI, CHINA"),
-    4:  (12.5,  15.5,  "武康大楼",         "WUKANG MANSION"),
-    7:  (25.5,  28.5,  "朱家角 · 放生桥",  "FANGSHENG BRIDGE"),
-    12: (45.0,  47.5,  "崇明东滩",         "CHONGMING DONGTAN"),
-    30: (116.0, 120.0, "上海·万象流转",    "SHANGHAI · A WORLD IN MOTION"),
+    2: (5.0, 7.5, "中国  上海", "SHANGHAI, CHINA"),
+    4: (12.5, 15.5, "武康大楼", "WUKANG MANSION"),
+    7: (25.5, 28.5, "朱家角 · 放生桥", "FANGSHENG BRIDGE"),
+    12: (45.0, 47.5, "崇明东滩", "CHONGMING DONGTAN"),
+    30: (116.0, 120.0, "上海·万象流转", "SHANGHAI · A WORLD IN MOTION"),
 }
 
 # Subtle per-act cinema color polish (BGR channel gains & micro contrast lift, keeping AgX integrity)
@@ -76,30 +78,68 @@ def _ease(t: float) -> float:
 
 @lru_cache(None)
 def _load_typeface(kind: str) -> skia.Typeface:
-    """Resolve Chinese/English serif fonts: prefer Noto Serif SC & Newsreader, cleanly fallback."""
-    env_key = "SH_FONT_CN" if kind == "cn" else "SH_FONT_EN"
-    if os.getenv(env_key):
-        p = Path(os.environ[env_key])
-        if p.is_file():
-            tf = skia.Typeface.MakeFromFile(str(p))
-            if tf is not None:
-                return tf
-
-    win_fonts = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
-    local_fonts = ROOT / "fonts"
-    candidates = (
-        ["NotoSerifSC-Medium.otf", "NotoSerifSC-Medium.ttf", "NotoSerifCJKsc-Medium.otf", "STZHONGS.TTF", "simsun.ttc"]
-        if kind == "cn"
-        else ["Newsreader-Regular.ttf", "Newsreader_24pt-Regular.ttf", "BASKVILL.TTF", "georgia.ttf"]
+    """Pick a font with actual title coverage, not a fallback full of missing glyphs."""
+    chinese = kind == "cn"
+    flag = "SH_FONT_CN" if chinese else "SH_FONT_EN"
+    required = {
+        c for row in LABELS.values() for c in row[2 if chinese else 3] if not c.isspace() and c != "·"
+    }
+    names = (
+        [
+            "NotoSerifSC-Medium.otf",
+            "NotoSerifSC-Medium.ttf",
+            "NotoSerifCJKsc-Medium.otf",
+            "NotoSerifCJK-Regular.ttc",
+            "NotoSerifCJK-Bold.ttc",
+            "NotoSansCJK-Regular.ttc",
+            "STZHONGS.TTF",
+            "simsun.ttc",
+            "Songti.ttc",
+            "msyh.ttc",
+        ]
+        if chinese
+        else [
+            "Newsreader-Regular.ttf",
+            "Newsreader_24pt-Regular.ttf",
+            "Newsreader_400Regular.ttf",
+            "PlayfairDisplay_400Regular.ttf",
+            "BASKVILL.TTF",
+            "georgia.ttf",
+            "DejaVuSerif.ttf",
+            "LiberationSerif-Regular.ttf",
+            "Times New Roman.ttf",
+        ]
     )
-    for base in (local_fonts, win_fonts, Path("/usr/share/fonts")):
-        for fname in candidates:
-            p = base / fname
-            if p.is_file():
-                tf = skia.Typeface.MakeFromFile(str(p))
-                if tf is not None:
-                    return tf
-    return skia.Typeface.MakeDefault()
+    roots = (
+        ROOT / "fonts",
+        Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts",
+        Path("/usr/share/fonts/opentype/noto"),
+        Path("/usr/share/fonts/truetype/artifacts/newsreader"),
+        Path("/usr/share/fonts/truetype/artifacts/playfair-display"),
+        Path("/usr/share/fonts/truetype/dejavu"),
+        Path("/usr/share/fonts/truetype/liberation2"),
+        Path("/System/Library/Fonts/Supplemental"),
+        Path("/System/Library/Fonts"),
+    )
+    explicit = os.getenv(flag)
+    candidates = [Path(explicit)] if explicit else [p / name for name in names for p in roots]
+    for path in candidates:
+        if not path.is_file():
+            continue
+        # Noto CJK collections put SC in face 2. A standalone SC OTF uses face 0.
+        noto_cjk = "notoserifcjk" in path.name.lower() or "notosanscjk" in path.name.lower()
+        index = 2 if chinese and noto_cjk and path.suffix.lower() == ".ttc" else 0
+        font = skia.Typeface.MakeFromFile(str(path), index)
+        if font is not None and all(font.unicharToGlyph(ord(c)) for c in required):
+            return font
+    if not chinese and not explicit:
+        font = skia.Typeface.MakeDefault()
+        if font and all(font.unicharToGlyph(ord(c)) for c in required):
+            return font
+    raise RuntimeError(
+        f"No usable title font. Set {flag} to a local font file "
+        + ("with Chinese glyphs (e.g. Noto Serif SC)." if chinese else "with Latin glyphs.")
+    )
 
 
 def _rgb(col: str) -> int:
@@ -162,11 +202,32 @@ def _render_title_bitmap(main: str, eng: str, large: bool) -> skia.Image:
 
 @lru_cache(2)
 def _finish_buffers(w: int, h: int) -> tuple[np.ndarray, np.ndarray]:
-    y, x = np.ogrid[-1:1 : h * 1j, -1:1 : w * 1j]
+    y, x = np.ogrid[-1 : 1 : h * 1j, -1 : 1 : w * 1j]
     # Gentle cinema lens vignette (much subtler than old version)
     falloff = np.uint8(np.minimum(255, 255 * (1.0 - 0.055 * (x * x + y * y) ** 1.7)))
     noise = np.random.default_rng(1001).normal(0, 1.35, (h + 128, w + 128))
     return cv2.merge([falloff] * 3), np.uint8(np.clip(noise + 6, 0, 12))
+
+
+@lru_cache(12)
+def _title_layer(cn: str, en: str, large: bool, width: int) -> np.ndarray:
+    """Downsample premultiplied glyphs once, not bilinear point samples per frame.
+
+    At 540p a letter's hairline can fall entirely between point samples.
+    Area filtering preserves coverage. A one-source-pixel optical correction
+    keeps small serif location names readable on the draft as well.
+    """
+    layer = np.asarray(_render_title_bitmap(cn, en, large))
+    if width <= 1280:
+        layer = cv2.dilate(layer, np.ones((2, 2), np.uint8))
+    if width == 3840:
+        return layer
+    h, w = layer.shape[:2]
+    return cv2.resize(
+        layer,
+        (max(1, round(w * width / 3840)), max(1, round(h * width / 3840))),
+        interpolation=cv2.INTER_AREA if width < 3840 else cv2.INTER_LANCZOS4,
+    )
 
 
 def process_frame(
@@ -215,25 +276,62 @@ def process_frame(
         fade_s = 0.50 if lg else 0.35
         op = _ease(min(timecode - st, en - timecode) / fade_s)
         if op > 0.002:
-            tx = _render_title_bitmap(cn_txt, en_txt, lg)
+            layer = _title_layer(cn_txt, en_txt, lg, width)
             sc = width / 3840.0
-            # Location subtitles respect >=6% left (230px @ 4K) & >=8% bottom margin
-            px, py = (420.0, 140.0 + 14.0 * (1.0 - op)) if lg else (235.0, 1690.0 + 14.0 * (1.0 - op))
-            sub = skia.Surface(width, height)
-            c = sub.getCanvas()
-            c.clear(0)
-            c.scale(sc, sc)
-            c.drawImage(tx, px, py, skia.SamplingOptions(skia.FilterMode.kLinear), skia.Paint(Alphaf=op))
-            layer = np.asarray(sub.makeImageSnapshot())
+            x = round((420 if lg else 235) * sc)
+            y = round(((140 if lg else 1690) + 14.0 * (1 - op)) * sc)
+            h, w = layer.shape[:2]
+            region = img[y : y + h, x : x + w]
+            # N32 surfaces are premultiplied BGRA on the supported platforms.
+            if op < 1:
+                layer = cv2.convertScaleAbs(layer, alpha=op)
             inv_a = 255 - layer[:, :, 3]
-            cv2.multiply(img, cv2.cvtColor(inv_a, cv2.COLOR_GRAY2BGR), scale=1.0 / 255.0, dst=img)
-            cv2.add(img, cv2.cvtColor(layer, cv2.COLOR_BGRA2BGR), dst=img)
+            cv2.multiply(region, cv2.cvtColor(inv_a, cv2.COLOR_GRAY2BGR), scale=1.0 / 255.0, dst=region)
+            cv2.add(region, cv2.cvtColor(layer, cv2.COLOR_BGRA2BGR), dst=region)
 
     # Opening fade-in (0.44s) & closing fade-out (0.50s -> pure black frame 3599)
-    fade_val = min(_ease(timecode / 0.44), _ease((120.0 - timecode - 1.0 / FPS) / 0.50))
+    fade_val = min(_ease(timecode / 0.44), _ease((TOTAL_SECONDS - timecode - 1.0 / FPS) / 0.50))
     if fade_val < 1.0:
         cv2.convertScaleAbs(img, alpha=fade_val, dst=img)
     return img
+
+
+def frame_plan(folder: Path, count: int, sparse: bool = False) -> list[Path]:
+    """Prove completeness before encoding. Only explicit sparse mode holds frames."""
+    expected = [folder / f"{i:04d}.png" for i in range(1, count + 1)]
+    available = [i for i, p in enumerate(expected) if p.is_file()]
+    if not available:
+        raise FileNotFoundError(f"No numbered PNG frames in {folder}")
+    if len(available) == count:
+        return expected
+    if not sparse:
+        first = next(p for p in expected if not p.is_file())
+        raise FileNotFoundError(
+            f"{first} missing ({len(available)}/{count}). "
+            "Use --allow-sparse only for a marked timing proof."
+        )
+    return [expected[min(available, key=lambda j: abs(j - i))] for i in range(count)]
+
+
+def read_png(path: Path) -> np.ndarray:
+    """Decode at original precision; reject corrupt frames instead of freezing the previous one."""
+    data = path.read_bytes()
+    if not png_envelope(data):
+        raise ValueError(f"Invalid or truncated PNG: {path}")
+    image = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_UNCHANGED)
+    if image is None or image.ndim != 3 or image.shape[2] not in (3, 4):
+        raise ValueError(f"Invalid RGB(A) PNG: {path}")
+    if image.shape[1] * 9 != image.shape[0] * 16:
+        raise ValueError(f"Expected a 16:9 frame: {path}")
+    return image[:, :, :3]
+
+
+def write_jpg(path: Path, image: np.ndarray, quality: int) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    ok, data = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, quality])
+    if not ok:
+        raise OSError(f"JPEG encoder failed for {path}")
+    path.write_bytes(data.tobytes())
 
 
 def assemble_film(
@@ -247,60 +345,103 @@ def assemble_film(
     allow_still_fallback: bool = False,
 ) -> None:
     """Stream all 3,600 composited frames directly into FFmpeg H.264 BT.709 + AAC 320k."""
+    if not audio_wav.is_file():
+        raise FileNotFoundError(f"Missing soundtrack: {audio_wav}. Run python score.py first.")
+    if width <= 0 or height <= 0 or width * 9 != height * 16 or width % 2 or height % 2:
+        raise ValueError("Output must be even and 16:9 (width a multiple of 32).")
+    plans = [
+        frame_plan(frames_root / f"shot_{n:02d}", sec * FPS, allow_still_fallback)
+        for n, sec in enumerate(LENGTHS, 1)
+    ]
+    for key in ("cn", "en"):
+        _load_typeface(key)
     out_mp4.parent.mkdir(parents=True, exist_ok=True)
     tmp_mp4 = out_mp4.with_suffix(".part.mp4")
 
     cmd = [
-        "ffmpeg", "-y", "-loglevel", "error",
-        "-f", "rawvideo", "-pixel_format", "bgr24",
-        "-video_size", f"{width}x{height}", "-r", str(FPS), "-i", "-",
-        "-i", str(audio_wav),
-        "-map", "0:v", "-map", "1:a",
-        "-vf", "scale=out_color_matrix=bt709:flags=lanczos,format=yuv420p",
-        "-c:v", "libx264", "-preset", preset, "-crf", str(crf),
-        "-colorspace", "bt709", "-color_trc", "bt709", "-color_primaries", "bt709",
-        "-g", str(FPS * 2),
-        "-c:a", "aac", "-b:a", "320k",
-        "-metadata", "title=上海·万象流转 | Shanghai · A World in Motion",
-        "-movflags", "+faststart",
+        "ffmpeg",
+        "-y",
+        "-loglevel",
+        "error",
+        "-f",
+        "rawvideo",
+        "-pixel_format",
+        "bgr24",
+        "-video_size",
+        f"{width}x{height}",
+        "-r",
+        str(FPS),
+        "-i",
+        "-",
+        "-i",
+        str(audio_wav),
+        "-map",
+        "0:v",
+        "-map",
+        "1:a",
+        "-vf",
+        "scale=out_color_matrix=bt709:flags=lanczos,format=yuv420p",
+        "-c:v",
+        "libx264",
+        "-preset",
+        preset,
+        "-crf",
+        str(crf),
+        "-colorspace",
+        "bt709",
+        "-color_trc",
+        "bt709",
+        "-color_primaries",
+        "bt709",
+        "-g",
+        str(FPS * 2),
+        "-c:a",
+        "aac",
+        "-b:a",
+        "320k",
+        "-metadata",
+        "title=上海·万象流转 | Shanghai · A World in Motion",
+        "-metadata",
+        "comment=" + ("SPARSE TIMING PROOF" if allow_still_fallback else "Full render"),
+        "-movflags",
+        "+faststart",
         str(tmp_mp4),
     ]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     global_f = 0
     try:
-        for shot_num, sec in enumerate(LENGTHS, 1):
-            shot_dir = frames_root / f"shot_{shot_num:02d}"
-            n_f = sec * FPS
-            # Cache available PNGs in case of sparse-step rough cut
-            avail = sorted(shot_dir.glob("*.png")) if shot_dir.is_dir() else []
-            if not avail and not allow_still_fallback:
-                raise FileNotFoundError(f"Missing rendered frames for shot {shot_num:02d} in {shot_dir}")
-            last_img = None
-            for lf in range(1, n_f + 1):
-                fpath = shot_dir / f"{lf:04d}.png"
-                if fpath.is_file():
-                    raw = cv2.imread(str(fpath), cv2.IMREAD_UNCHANGED)
-                    if raw is not None:
-                        if raw.ndim == 3 and raw.shape[2] == 4:
-                            raw = raw[:, :, :3]
-                        last_img = raw
-                elif last_img is None and avail:
-                    raw = cv2.imread(str(avail[0]), cv2.IMREAD_UNCHANGED)
-                    if raw is not None and raw.ndim == 3 and raw.shape[2] == 4:
-                        raw = raw[:, :, :3]
-                    last_img = raw
-                if last_img is None:
-                    raise FileNotFoundError(f"Could not load frame {fpath}")
-
+        for shot_num, plan in enumerate(plans, 1):
+            previous = None
+            expected_shape = None
+            for lf, fpath in enumerate(plan, 1):
+                if fpath != previous:
+                    last_img = read_png(fpath)
+                    previous = fpath
+                    shape = (last_img.shape, last_img.dtype)
+                    if expected_shape and shape != expected_shape:
+                        raise ValueError(f"Inconsistent frame size or bit depth: {fpath}")
+                    expected_shape = shape
                 out_frame = process_frame(last_img, shot_num, global_f, width, height, subs=True)
-                # Save representative preview JPEG at ~58% into each shot
-                if lf == int(n_f * 0.58):
-                    prev_dir = ROOT / "preview"
-                    prev_dir.mkdir(exist_ok=True)
-                    cv2.imwrite(
-                        str(prev_dir / f"{shot_num:02d}.jpg"),
+                if allow_still_fallback:
+                    scale = max(0.3, width / 2000.0)
+                    cv2.putText(
+                        out_frame,
+                        "TIMING PROOF / HELD FRAMES",
+                        (8, max(12, int(height * 0.041))),
+                        cv2.FONT_HERSHEY_SIMPLEX,
+                        scale,
+                        (155, 191, 217),
+                        max(1, round(scale * 1.5)),
+                        cv2.LINE_AA,
+                    )
+                if lf == int(len(plan) * 0.58):
+                    prev_dir = (
+                        ROOT / "work" / "sparse-preview" if allow_still_fallback else ROOT / "preview"
+                    )
+                    write_jpg(
+                        prev_dir / f"{shot_num:02d}.jpg",
                         cv2.resize(out_frame, (1280, 720), interpolation=cv2.INTER_AREA),
-                        [cv2.IMWRITE_JPEG_QUALITY, 94],
+                        94,
                     )
                 proc.stdin.write(out_frame.tobytes())
                 global_f += 1
@@ -313,6 +454,8 @@ def assemble_film(
     finally:
         if proc.poll() is None:
             proc.kill()
+        proc.wait()
+        tmp_mp4.unlink(missing_ok=True)
 
 
 def build_stills_contact_sheet(stills_dir: Path, out_jpg: Path, tile_w: int = 384) -> None:
@@ -322,21 +465,25 @@ def build_stills_contact_sheet(stills_dir: Path, out_jpg: Path, tile_w: int = 38
     for s in range(1, 31):
         matches = sorted(stills_dir.glob(f"shot{s:02d}_*.png"))
         if matches:
-            im = cv2.imread(str(matches[len(matches) // 2]), cv2.IMREAD_COLOR)
+            im = read_png(matches[len(matches) // 2])
+            if im.dtype == np.uint16:
+                im = (im / 257.0).round().astype(np.uint8)
             tile = cv2.resize(im, (tile_w, tile_h), interpolation=cv2.INTER_AREA)
         else:
-            tile = np.zeros((tile_h, tile_w, 3), dtype=np.uint8)
-        cv2.putText(tile, f"{s:02d}", (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.85, (230, 240, 250), 2, cv2.LINE_AA)
+            raise FileNotFoundError(f"Missing still for shot {s:02d}")
+        cv2.putText(
+            tile, f"{s:02d}", (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.85, (230, 240, 250), 2, cv2.LINE_AA
+        )
         tiles.append(tile)
     sheet = np.vstack([np.hstack(tiles[r : r + 5]) for r in range(0, 30, 5)])
     out_jpg.parent.mkdir(parents=True, exist_ok=True)
-    cv2.imwrite(str(out_jpg), sheet, [cv2.IMWRITE_JPEG_QUALITY, 95])
+    write_jpg(out_jpg, sheet, 95)
     print(f"[contact] wrote {out_jpg} ({sheet.shape[1]}x{sheet.shape[0]})", flush=True)
 
 
 def build_cover_from_frame(frame_png: Path, out_jpg: Path, small_jpg: Path | None = None) -> None:
     """Create a 3840x2160 cinema cover JPEG from a Blender hero frame + clean serif title card."""
-    raw = cv2.imread(str(frame_png), cv2.IMREAD_UNCHANGED)
+    raw = read_png(frame_png)
     if raw is None:
         raise FileNotFoundError(f"Could not read cover base frame: {frame_png}")
     if raw.ndim == 3 and raw.shape[2] == 4:
@@ -359,32 +506,51 @@ def build_cover_from_frame(frame_png: Path, out_jpg: Path, small_jpg: Path | Non
     sub = skia.Surface(3840, 2160)
     c = sub.getCanvas()
     c.clear(0)
-    c.drawImage(tx, 420.0, 110.0, skia.SamplingOptions(skia.FilterMode.kLinear), skia.Paint(Alphaf=0.96))
+    c.drawImage(
+        tx, 420.0, 110.0, skia.SamplingOptions(skia.FilterMode.kLinear), skia.Paint(Alphaf=0.96)
+    )
     layer = np.asarray(sub.makeImageSnapshot())
     inv_a = 255 - layer[:, :, 3]
     cv2.multiply(img, cv2.cvtColor(inv_a, cv2.COLOR_GRAY2BGR), scale=1.0 / 255.0, dst=img)
     cv2.add(img, cv2.cvtColor(layer, cv2.COLOR_BGRA2BGR), dst=img)
 
     out_jpg.parent.mkdir(parents=True, exist_ok=True)
-    cv2.imwrite(str(out_jpg), img, [cv2.IMWRITE_JPEG_QUALITY, 96])
+    write_jpg(out_jpg, img, 96)
     print(f"[cover] wrote {out_jpg} (3840x2160)", flush=True)
     if small_jpg is not None:
         small_jpg.parent.mkdir(parents=True, exist_ok=True)
-        cv2.imwrite(str(small_jpg), cv2.resize(img, (1088, 612), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_JPEG_QUALITY, 94])
+        cv2.imwrite(
+            str(small_jpg),
+            cv2.resize(img, (1088, 612), interpolation=cv2.INTER_AREA),
+            [cv2.IMWRITE_JPEG_QUALITY, 94],
+        )
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description="Composite Blender PNG frames + typography + audio into MP4.")
-    p.add_argument("--profile", choices=("draft", "preview", "final"), default="preview")
+    p = argparse.ArgumentParser(
+        description="Composite Blender PNG frames + typography + audio into MP4."
+    )
+    p.add_argument("--profile", choices=tuple(PROFILES), default="preview")
     p.add_argument("--frames-dir", type=str, default=None)
     p.add_argument("--audio", type=str, default=str(ROOT / "soundtrack.wav"))
     p.add_argument("--out", type=str, default=None)
     p.add_argument("--width", type=int, default=None)
     p.add_argument("--crf", type=str, default="17")
     p.add_argument("--preset", type=str, default="fast")
-    p.add_argument("--allow-sparse", action="store_true", help="Hold nearest rendered frame for sparse rough-cut assembly")
-    p.add_argument("--stills-contact", type=str, default=None, help="Build 30-shot contact sheet from stills folder")
-    p.add_argument("--cover", type=str, default=None, help="Build 3840x2160 Cover.jpg from a hero PNG frame")
+    p.add_argument(
+        "--allow-sparse",
+        action="store_true",
+        help="Hold nearest rendered frame for sparse rough-cut assembly",
+    )
+    p.add_argument(
+        "--stills-contact",
+        type=str,
+        default=None,
+        help="Build 30-shot contact sheet from stills folder",
+    )
+    p.add_argument(
+        "--cover", type=str, default=None, help="Build 3840x2160 Cover.jpg from a hero PNG frame"
+    )
     args = p.parse_args()
 
     if args.cover:
@@ -398,10 +564,13 @@ def main() -> None:
         return
 
     prof = PROFILES[args.profile]
-    w = args.width or prof.width
+    w = args.width if args.width is not None else prof.width
+    if w <= 0 or w % 32:
+        p.error("--width must be a positive multiple of 32")
     h = w * 9 // 16
     frames_dir = Path(args.frames_dir) if args.frames_dir else (ROOT / "work" / "frames" / args.profile)
-    out_mp4 = Path(args.out) if args.out else (ROOT / "work" / f"Shanghai-blender-{w}x{h}.mp4")
+    stem = "Shanghai-timing-SPARSE" if args.allow_sparse else "Shanghai-blender"
+    out_mp4 = Path(args.out) if args.out else (ROOT / "work" / f"{stem}-{w}x{h}.mp4")
     assemble_film(
         frames_root=frames_dir,
         out_mp4=out_mp4,

@@ -1,5 +1,8 @@
-numpy==2.5.4
-scipy==1.18.1
-opencv-python==5.0.0.93
+# CPython 3.11 (64 bit); Blender LTS via its native PyPI wheel.
+# FFmpeg + FFprobe and system typefaces are documented separately in README.md.
+bpy==4.5.17
+numpy==1.26.4
+scipy==1.17.1
+opencv-python==4.11.0.86
 skia-python==144.1
 glfw==2.11.1

@@ -8,6 +8,7 @@ Strictly implements the Script Chapter 4 color palette:
 - Act 5 (灯火过江): Deep Huangpu night blue #142B45 + warm gold window lights #EAC486
 - Act 6 (灯火回环): Deep night blue #142B45 + ink-green #203F3C + warm silver #F1E9D6
 """
+
 from __future__ import annotations
 
 import math
@@ -27,6 +28,7 @@ def _build_gradient_night_world(
     stars: bool = True,
     vol_density: float = 0.0,
     vol_hex: str = "#1C3554",
+    elevated: bool = False,
 ) -> bpy.types.World:
     world = bpy.data.worlds.new("World_Night")
     scene.world = world
@@ -64,6 +66,17 @@ def _build_gradient_night_world(
     mrange.location = (-420, 140)
     mrange.inputs["From Min"].default_value = -0.05
     mrange.inputs["From Max"].default_value = 0.70
+    if elevated:
+        # A camera at 200 m sees several degrees below the astronomical horizon.
+        # Extend the haze into the nadir; the shore must not end against a black bar.
+        mrange.inputs["From Min"].default_value = -0.65
+        mrange.inputs["From Max"].default_value = 0.78
+        e1.position = 0.707
+        eh.position = 0.456
+        eh.color = hex_to_linear("#425778")
+        ramp.color_ramp.elements.new(0.308).color = hex_to_linear("#263E59")
+        ramp.color_ramp.elements.new(0.535).color = hex_to_linear("#223F60")
+        ramp.color_ramp.interpolation = "B_SPLINE"
     nt.links.new(sep.outputs["Z"], mrange.inputs["Value"])
     nt.links.new(mrange.outputs["Result"], ramp.inputs["Fac"])
 
@@ -223,6 +236,7 @@ def setup_act_lighting(
     act: int,
     sun_azimuth_deg: float = 35.0,
     enable_volume: bool = False,
+    elevated: bool = False,
 ) -> bpy.types.World:
     """Apply the canonical lighting & atmosphere preset for Act 1..6."""
     if act == 1:
@@ -293,6 +307,7 @@ def setup_act_lighting(
             stars=True,
             vol_density=0.0003 if enable_volume else 0.0,
             vol_hex="#18304D",
+            elevated=elevated,
         )
     elif act == 6:
         # 灯火回环: Deep luminous riverside night matching opening bell reflection

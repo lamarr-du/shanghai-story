@@ -1,4 +1,5 @@
 """Hero dark-green commuter bicycle, crescent-scratched silver bell, and stylized commuter figures."""
+
 from __future__ import annotations
 
 import math
@@ -14,7 +15,6 @@ from blender.core.materials import (
     mat_cotton,
     mat_emissive,
     mat_leather,
-    mat_matte,
     mat_painted_metal,
     mat_rubber,
     mat_skin_stylized,
@@ -22,10 +22,16 @@ from blender.core.materials import (
 from blender.core.scene import ensure_collection, link_obj
 
 WHEEL_RADIUS: float = 0.33  # True commuter wheel radius (m); rotation angle = distance / WHEEL_RADIUS
-WHEELBASE: float = 1.06     # Front-to-rear axle distance (m)
+WHEELBASE: float = 1.06  # Front-to-rear axle distance (m)
 
 
-def _mesh_obj(name: str, bm: bmesh.types.BMesh, mat: bpy.types.Material | None, col: bpy.types.Collection, smooth: bool = True) -> bpy.types.Object:
+def _mesh_obj(
+    name: str,
+    bm: bmesh.types.BMesh,
+    mat: bpy.types.Material | None,
+    col: bpy.types.Collection,
+    smooth: bool = True,
+) -> bpy.types.Object:
     mesh = bpy.data.meshes.new(name)
     bm.normal_update()
     bm.to_mesh(mesh)
@@ -39,7 +45,9 @@ def _mesh_obj(name: str, bm: bmesh.types.BMesh, mat: bpy.types.Material | None, 
     return obj
 
 
-def _add_tube(bm: bmesh.types.BMesh, p0: Vector, p1: Vector, r0: float, r1: float | None = None, segs: int = 16) -> None:
+def _add_tube(
+    bm: bmesh.types.BMesh, p0: Vector, p1: Vector, r0: float, r1: float | None = None, segs: int = 16
+) -> None:
     """Append a tapered cylinder between two 3D points into `bm`."""
     if r1 is None:
         r1 = r0
@@ -66,7 +74,15 @@ def _add_tube(bm: bmesh.types.BMesh, p0: Vector, p1: Vector, r0: float, r1: floa
     bm.faces.new(ring1)
 
 
-def _add_torus(bm: bmesh.types.BMesh, center: Vector, major_r: float, minor_r: float, major_segs: int = 48, minor_segs: int = 14, axis: str = "X") -> None:
+def _add_torus(
+    bm: bmesh.types.BMesh,
+    center: Vector,
+    major_r: float,
+    minor_r: float,
+    major_segs: int = 48,
+    minor_segs: int = 14,
+    axis: str = "X",
+) -> None:
     """Append a torus centered at `center`, rotating around local `axis` ('X' for bike wheels along +Y)."""
     rings = []
     for i in range(major_segs):
@@ -143,10 +159,30 @@ def build_hero_silver_bell(
     # 2. Dark metallic base collar + clamp ring around handlebar
     bm_base = bmesh.new()
     _add_torus(bm_base, Vector((0, 0, radius * 0.02)), radius * 0.99, radius * 0.065, 64, 14, axis="Z")
-    _add_tube(bm_base, Vector((0, 0, -radius * 0.35)), Vector((0, 0, radius * 0.02)), radius * 0.78, radius * 0.92, 36)
+    _add_tube(
+        bm_base,
+        Vector((0, 0, -radius * 0.35)),
+        Vector((0, 0, radius * 0.02)),
+        radius * 0.78,
+        radius * 0.92,
+        36,
+    )
     # Small top finial nut
-    _add_tube(bm_base, Vector((0, 0, radius * 0.96)), Vector((0, 0, radius * 1.07)), radius * 0.14, radius * 0.10, 24)
-    base_obj = _mesh_obj(f"{name_prefix}_Base", bm_base, mat_painted_metal("#2B343A", roughness=0.25, metallic=0.88, name="Mat_BellCollar"), col, smooth=True)
+    _add_tube(
+        bm_base,
+        Vector((0, 0, radius * 0.96)),
+        Vector((0, 0, radius * 1.07)),
+        radius * 0.14,
+        radius * 0.10,
+        24,
+    )
+    base_obj = _mesh_obj(
+        f"{name_prefix}_Base",
+        bm_base,
+        mat_painted_metal("#2B343A", roughness=0.25, metallic=0.88, name="Mat_BellCollar"),
+        col,
+        smooth=True,
+    )
     base_obj.parent = root
 
     # 3. Signature crescent scratch ribbon hugging lower-right front face of dome
@@ -168,9 +204,13 @@ def build_hero_silver_bell(
         z_surf = (radius + 0.00018) * 0.86 * math.cos(phi) + radius * 0.14
         p = Vector((r_surf * math.cos(th), r_surf * math.sin(th), z_surf))
         # Normal outward & tangent
-        nrm = Vector((math.cos(th) * math.sin(phi), math.sin(th) * math.sin(phi), math.cos(phi))).normalized()
+        nrm = Vector(
+            (math.cos(th) * math.sin(phi), math.sin(th) * math.sin(phi), math.cos(phi))
+        ).normalized()
         # Offset perpendicular to arc roughly along elevation
-        d_phi = Vector((math.cos(th) * math.cos(phi), math.sin(th) * math.cos(phi), -math.sin(phi))).normalized()
+        d_phi = Vector(
+            (math.cos(th) * math.cos(phi), math.sin(th) * math.cos(phi), -math.sin(phi))
+        ).normalized()
         v_a = bm_sc.verts.new(p + d_phi * half_w + nrm * 0.00008)
         v_b = bm_sc.verts.new(p - d_phi * half_w + nrm * 0.00008)
         if prev_pair is not None:
@@ -186,10 +226,29 @@ def build_hero_silver_bell(
     lever_pivot.location = Vector((0.0, 0.0, -radius * 0.12))
 
     bm_lv = bmesh.new()
-    _add_tube(bm_lv, Vector((radius * 0.85, -radius * 0.2, 0.0)), Vector((radius * 1.55, -radius * 0.65, -radius * 0.08)), radius * 0.08, radius * 0.06, 12)
+    _add_tube(
+        bm_lv,
+        Vector((radius * 0.85, -radius * 0.2, 0.0)),
+        Vector((radius * 1.55, -radius * 0.65, -radius * 0.08)),
+        radius * 0.08,
+        radius * 0.06,
+        12,
+    )
     # Thumb paddle
-    bmesh.ops.create_icosphere(bm_lv, subdivisions=2, radius=radius * 0.17, matrix=Matrix.Translation((radius * 1.58, -radius * 0.68, -radius * 0.08)) @ Matrix.Diagonal((1.2, 0.5, 1.0, 1.0)))
-    lever = _mesh_obj(f"{name_prefix}_Lever", bm_lv, mat_painted_metal("#CFD4D6", roughness=0.22, metallic=0.92, name="Mat_BellLever"), col, smooth=True)
+    bmesh.ops.create_icosphere(
+        bm_lv,
+        subdivisions=2,
+        radius=radius * 0.17,
+        matrix=Matrix.Translation((radius * 1.58, -radius * 0.68, -radius * 0.08))
+        @ Matrix.Diagonal((1.2, 0.5, 1.0, 1.0)),
+    )
+    lever = _mesh_obj(
+        f"{name_prefix}_Lever",
+        bm_lv,
+        mat_painted_metal("#CFD4D6", roughness=0.22, metallic=0.92, name="Mat_BellLever"),
+        col,
+        smooth=True,
+    )
     lever.parent = lever_pivot
 
     return {
@@ -265,10 +324,10 @@ def build_commuter_bike(
     w_front = _make_wheel("WheelFront", y_front)
 
     # Frame (classic upright commuter geometry)
-    bb = Vector((0.0, -0.06, 0.30))        # Bottom bracket
+    bb = Vector((0.0, -0.06, 0.30))  # Bottom bracket
     seat_top = Vector((0.0, -0.22, 0.78))  # Top of seat tube
-    head_bot = Vector((0.0, 0.36, 0.66))   # Bottom of head tube
-    head_top = Vector((0.0, 0.32, 0.84))   # Top of head tube
+    head_bot = Vector((0.0, 0.36, 0.66))  # Bottom of head tube
+    head_top = Vector((0.0, 0.32, 0.84))  # Top of head tube
     rear_l = Vector((-0.055, y_rear, R))
     rear_r = Vector((0.055, y_rear, R))
 
@@ -296,8 +355,11 @@ def build_commuter_bike(
     bm_sad = bmesh.new()
     _add_tube(bm_sad, seat_top, seat_top + Vector((0, -0.03, 0.14)), 0.012, 0.012, 12)
     bmesh.ops.create_icosphere(
-        bm_sad, subdivisions=2, radius=0.065,
-        matrix=Matrix.Translation(seat_top + Vector((0, -0.03, 0.165))) @ Matrix.Diagonal((1.05, 1.95, 0.42, 1.0)),
+        bm_sad,
+        subdivisions=2,
+        radius=0.065,
+        matrix=Matrix.Translation(seat_top + Vector((0, -0.03, 0.165)))
+        @ Matrix.Diagonal((1.05, 1.95, 0.42, 1.0)),
     )
     saddle_obj = _mesh_obj(f"{name}_Saddle", bm_sad, m_leather, col)
     saddle_obj.parent = root
@@ -361,7 +423,12 @@ def build_commuter_bike(
     hl_body = _mesh_obj(f"{name}_HeadlightBody", bm_hl, m_dark, col)
     hl_body.parent = steer
     bm_lens = bmesh.new()
-    bmesh.ops.create_icosphere(bm_lens, subdivisions=2, radius=0.024, matrix=Matrix.Translation(hl_pos) @ Matrix.Diagonal((1.0, 0.35, 1.0, 1.0)))
+    bmesh.ops.create_icosphere(
+        bm_lens,
+        subdivisions=2,
+        radius=0.024,
+        matrix=Matrix.Translation(hl_pos) @ Matrix.Diagonal((1.0, 0.35, 1.0, 1.0)),
+    )
     hl_lens = _mesh_obj(f"{name}_HeadlightLens", bm_lens, m_lamp, col)
     hl_lens.parent = steer
 
@@ -440,7 +507,9 @@ def build_sleeve_and_hand(
     _add_tube(bm_h, Vector((-0.015, 0, 0)), Vector((0.025, 0, -0.002)), 0.031, 0.034, 18)
     # Palm block
     bmesh.ops.create_icosphere(
-        bm_h, subdivisions=3, radius=0.042,
+        bm_h,
+        subdivisions=3,
+        radius=0.042,
         matrix=Matrix.Translation((0.062, 0.0, -0.004)) @ Matrix.Diagonal((1.15, 0.92, 0.42, 1.0)),
     )
     # Four gently curled gripping fingers
@@ -487,169 +556,19 @@ def build_commuter_figure(
     rotation_z_deg: float = 0.0,
     col: bpy.types.Collection | None = None,
 ) -> dict[str, bpy.types.Object]:
-    """Stylized cinema-grade commuter figure designed for back / 3/4 / rim-lit silhouette framing.
+    """Create the articulated cast, including portraits and hand-built tailoring."""
+    from .people import build_person
 
-    Zero uncanny facial features — clean smooth sculptural forms, realistic body weight & proportions,
-    articulated Torso, Head, Left/Right Arms, and Left/Right Legs.
-    Local space: standing on Z=0, facing +Y, +X right.
-    """
-    col = col or ensure_collection("Characters")
-    s = height / 1.72
-
-    root = bpy.data.objects.new(f"{name}_Root", None)
-    link_obj(root, col)
-    root.location = Vector(location)
-    root.rotation_euler = (0.0, 0.0, math.radians(rotation_z_deg))
-
-    m_jacket = mat_cotton(jacket_hex, name=f"Mat_Jacket_{name}", sheen=0.6)
-    m_pants = mat_cotton(pants_hex, name=f"Mat_Pants_{name}", sheen=0.35)
-    m_hair = mat_matte(hair_hex, roughness=0.65, name=f"Mat_Hair_{name}")
-    m_skin = mat_skin_stylized()
-    m_shoe = mat_leather("#2E2320", name=f"Mat_Shoe_{name}")
-
-    # Pelvis / Torso pivot at hip height
-    torso_pivot = bpy.data.objects.new(f"{name}_Torso", None)
-    link_obj(torso_pivot, col)
-    torso_pivot.parent = root
-    torso_pivot.location = Vector((0.0, 0.0, 0.90 * s))
-
-    # Sculpted jacket torso (broader shoulders, gently tapered waist, soft collar & backpack strap)
-    bm_t = bmesh.new()
-    # Pelvis base to chest
-    profile = [
-        (-0.08 * s, 0.165 * s, 0.105 * s),
-        (0.05 * s,  0.155 * s, 0.100 * s),
-        (0.24 * s,  0.185 * s, 0.112 * s),
-        (0.42 * s,  0.225 * s, 0.116 * s),
-        (0.50 * s,  0.205 * s, 0.102 * s),
-        (0.54 * s,  0.105 * s, 0.085 * s),
-    ]
-    n_seg = 28
-    rings = []
-    for z, rx, ry in profile:
-        ring = []
-        for i in range(n_seg):
-            a = 2.0 * math.pi * i / n_seg
-            # Slightly flattened back/chest for realistic coat drape
-            ca, sa = math.cos(a), math.sin(a)
-            ring.append(bm_t.verts.new((rx * ca, ry * sa * (1.0 - 0.08 * ca * ca), z)))
-        rings.append(ring)
-    for k in range(len(rings) - 1):
-        for i in range(n_seg):
-            ni = (i + 1) % n_seg
-            bm_t.faces.new((rings[k][i], rings[k][ni], rings[k + 1][ni], rings[k + 1][i]))
-    bm_t.faces.new(list(reversed(rings[0])))
-    bm_t.faces.new(rings[-1])
-
-    # Standing jacket collar ring
-    _add_torus(bm_t, Vector((0.0, -0.005 * s, 0.545 * s)), 0.088 * s, 0.022 * s, 28, 10, axis="Z")
-    torso_obj = _mesh_obj(f"{name}_TorsoMesh", bm_t, m_jacket, col)
-    torso_obj.parent = torso_pivot
-
-    # Head pivot (neck + clean stylized head + hair + optional commuter cap)
-    head_pivot = bpy.data.objects.new(f"{name}_Head", None)
-    link_obj(head_pivot, col)
-    head_pivot.parent = torso_pivot
-    head_pivot.location = Vector((0.0, 0.005 * s, 0.55 * s))
-
-    bm_hd = bmesh.new()
-    _add_tube(bm_hd, Vector((0, 0, -0.02 * s)), Vector((0, 0.008 * s, 0.08 * s)), 0.056 * s, 0.052 * s, 18)
-    bmesh.ops.create_icosphere(
-        bm_hd, subdivisions=3, radius=0.102 * s,
-        matrix=Matrix.Translation((0.0, 0.015 * s, 0.165 * s)) @ Matrix.Diagonal((0.88, 1.02, 1.15, 1.0)),
+    return build_person(
+        name,
+        jacket_hex,
+        pants_hex,
+        hair_hex,
+        cap,
+        cap_hex,
+        hair_bun,
+        height,
+        location,
+        rotation_z_deg,
+        col,
     )
-    head_obj = _mesh_obj(f"{name}_HeadMesh", bm_hd, m_skin, col)
-    head_obj.parent = head_pivot
-
-    # Hair volume covering back & crown cleanly
-    bm_hr = bmesh.new()
-    bmesh.ops.create_icosphere(
-        bm_hr, subdivisions=3, radius=0.109 * s,
-        matrix=Matrix.Translation((0.0, -0.006 * s, 0.180 * s)) @ Matrix.Diagonal((0.92, 1.04, 1.12, 1.0)),
-    )
-    if hair_bun:
-        bmesh.ops.create_icosphere(
-            bm_hr, subdivisions=2, radius=0.052 * s,
-            matrix=Matrix.Translation((0.0, -0.115 * s, 0.215 * s)),
-        )
-    hair_obj = _mesh_obj(f"{name}_Hair", bm_hr, m_hair, col)
-    hair_obj.parent = head_pivot
-
-    if cap:
-        m_cap = mat_cotton(cap_hex, name=f"Mat_Cap_{name}", sheen=0.45)
-        bm_cp = bmesh.new()
-        bmesh.ops.create_icosphere(
-            bm_cp, subdivisions=3, radius=0.114 * s,
-            matrix=Matrix.Translation((0.0, 0.008 * s, 0.215 * s)) @ Matrix.Diagonal((0.94, 1.05, 0.72, 1.0)),
-        )
-        # Cap brim facing +Y
-        bmesh.ops.create_icosphere(
-            bm_cp, subdivisions=2, radius=0.095 * s,
-            matrix=Matrix.Translation((0.0, 0.105 * s, 0.190 * s)) @ Matrix.Diagonal((0.96, 0.85, 0.11, 1.0)),
-        )
-        cap_obj = _mesh_obj(f"{name}_Cap", bm_cp, m_cap, col)
-        cap_obj.parent = head_pivot
-
-    # Arms (Left & Right with smoothly integrated tailored shoulders — no protruding ball joints!)
-    arms = {}
-    for side_name, sgn in (("arm_l", -1.0), ("arm_r", 1.0)):
-        sh = bpy.data.objects.new(f"{name}_{side_name}_Shoulder", None)
-        link_obj(sh, col)
-        sh.parent = torso_pivot
-        sh.location = Vector((sgn * 0.178 * s, 0.0, 0.435 * s))
-
-        bm_ua = bmesh.new()
-        _add_tube(bm_ua, Vector((-sgn * 0.025 * s, 0.0, 0.01 * s)), Vector((sgn * 0.045 * s, 0.04 * s, -0.27 * s)), 0.062 * s, 0.048 * s, 18)
-        ua = _mesh_obj(f"{name}_{side_name}_Upper", bm_ua, m_jacket, col)
-        ua.parent = sh
-
-        el = bpy.data.objects.new(f"{name}_{side_name}_Elbow", None)
-        link_obj(el, col)
-        el.parent = sh
-        el.location = Vector((sgn * 0.045 * s, 0.04 * s, -0.27 * s))
-
-        bm_fa = bmesh.new()
-        _add_tube(bm_fa, Vector((0, 0, 0)), Vector((0.0, 0.18 * s, -0.18 * s)), 0.048 * s, 0.036 * s, 16)
-        fa = _mesh_obj(f"{name}_{side_name}_Forearm", bm_fa, m_jacket, col)
-        fa.parent = el
-
-        bm_hn = bmesh.new()
-        bmesh.ops.create_icosphere(
-            bm_hn, subdivisions=2, radius=0.038 * s,
-            matrix=Matrix.Translation((0.0, 0.21 * s, -0.20 * s)) @ Matrix.Diagonal((0.8, 1.15, 0.75, 1.0)),
-        )
-        hn = _mesh_obj(f"{name}_{side_name}_Hand", bm_hn, m_skin, col)
-        hn.parent = el
-
-        arms[side_name] = (sh, el)
-
-    # Legs (Left & Right with hip pivot)
-    legs = {}
-    for side_name, sgn in (("leg_l", -1.0), ("leg_r", 1.0)):
-        hip = bpy.data.objects.new(f"{name}_{side_name}_Hip", None)
-        link_obj(hip, col)
-        hip.parent = root
-        hip.location = Vector((sgn * 0.105 * s, 0.0, 0.88 * s))
-
-        bm_lg = bmesh.new()
-        _add_tube(bm_lg, Vector((0, 0, 0)), Vector((0, 0.01 * s, -0.43 * s)), 0.082 * s, 0.064 * s, 16)
-        _add_tube(bm_lg, Vector((0, 0.01 * s, -0.43 * s)), Vector((0, -0.01 * s, -0.82 * s)), 0.064 * s, 0.048 * s, 16)
-        lg = _mesh_obj(f"{name}_{side_name}_Mesh", bm_lg, m_pants, col)
-        lg.parent = hip
-
-        bm_sh = bmesh.new()
-        bmesh.ops.create_icosphere(
-            bm_sh, subdivisions=2, radius=0.055 * s,
-            matrix=Matrix.Translation((0, 0.045 * s, -0.845 * s)) @ Matrix.Diagonal((0.85, 1.85, 0.58, 1.0)),
-        )
-        sh_obj = _mesh_obj(f"{name}_{side_name}_Shoe", bm_sh, m_shoe, col)
-        sh_obj.parent = hip
-        legs[side_name] = hip
-
-    return {
-        "root": root,
-        "torso": torso_pivot,
-        "head": head_pivot,
-        **arms,
-        **legs,
-    }

@@ -6,9 +6,9 @@ Design principles (per architecture spec):
 - Roughness, Bump/Normal, Metallic, Sheen, Coat, and Anisotropy follow real physics.
 - Shots MUST request materials through this module so look & feel stays cohesive across 30 shots.
 """
+
 from __future__ import annotations
 
-import math
 import bpy
 
 
@@ -173,7 +173,9 @@ def mat_leather(color_hex: str = "#4E342A", name: str = "Mat_Leather") -> bpy.ty
     return mat
 
 
-def mat_cotton(color_hex: str = "#B2B7B2", name: str = "Mat_Cotton_Grey", sheen: float = 0.55) -> bpy.types.Material:
+def mat_cotton(
+    color_hex: str = "#B2B7B2", name: str = "Mat_Cotton_Grey", sheen: float = 0.55
+) -> bpy.types.Material:
     """Stylized pure cotton fabric: clean albedo, high roughness, velvet sheen rim, woven bump."""
     if name in bpy.data.materials:
         return bpy.data.materials[name]
@@ -214,7 +216,9 @@ def mat_cotton(color_hex: str = "#B2B7B2", name: str = "Mat_Cotton_Grey", sheen:
     return mat
 
 
-def mat_silk_vermilion(color_hex: str = "#B45143", name: str = "Mat_SilkVermilion") -> bpy.types.Material:
+def mat_silk_vermilion(
+    color_hex: str = "#B45143", name: str = "Mat_SilkVermilion"
+) -> bpy.types.Material:
     """Signature vermilion silk piping with anisotropic directional specular highlight."""
     if name in bpy.data.materials:
         return bpy.data.materials[name]
@@ -247,58 +251,18 @@ def mat_brick(
     scale: float = 5.5,
     name: str = "Mat_AlleyBrick",
 ) -> bpy.types.Material:
-    """Procedural stone/brick wall with mortar AO darkening and clean stylized macro tones."""
-    if name in bpy.data.materials:
-        return bpy.data.materials[name]
-    mat, nt, bsdf = _new_mat(name)
-    tc = nt.nodes.new("ShaderNodeTexCoord")
-    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
-    nt.links.new(tc.outputs["Object"], sep.inputs["Vector"])
-    add_xy = nt.nodes.new("ShaderNodeMath")
-    add_xy.operation = "ADD"
-    nt.links.new(sep.outputs["X"], add_xy.inputs[0])
-    nt.links.new(sep.outputs["Y"], add_xy.inputs[1])
-    comb = nt.nodes.new("ShaderNodeCombineXYZ")
-    nt.links.new(add_xy.outputs["Value"], comb.inputs["X"])
-    nt.links.new(sep.outputs["Z"], comb.inputs["Y"])
+    """Hand-laid brick; preserve scene-specific scale as a relative density."""
+    from .surfacing import masonry
 
-    brick = nt.nodes.new("ShaderNodeTexBrick")
-    brick.offset = 0.5
-    brick.inputs["Color1"].default_value = hex_to_linear(brick_hex)
-    brick.inputs["Color2"].default_value = hex_to_linear(brick_alt_hex)
-    brick.inputs["Mortar"].default_value = hex_to_linear(mortar_hex)
-    brick.inputs["Scale"].default_value = scale
-    brick.inputs["Mortar Size"].default_value = 0.025
-    brick.inputs["Mortar Smooth"].default_value = 0.25
-    brick.inputs["Brick Width"].default_value = 0.55
-    brick.inputs["Row Height"].default_value = 0.22
-    nt.links.new(comb.outputs["Vector"], brick.inputs["Vector"])
-
-    # Multiply with Ambient Occlusion for crisp mortar/corner grounding
-    ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
-    ao.samples = 8
-    ao.inputs["Distance"].default_value = 0.6
-    nt.links.new(brick.outputs["Color"], ao.inputs["Color"])
-
-    mix_ao = nt.nodes.new("ShaderNodeMix")
-    mix_ao.data_type = "RGBA"
-    mix_ao.blend_type = "MULTIPLY"
-    mix_ao.inputs["Factor"].default_value = 0.45
-    nt.links.new(brick.outputs["Color"], mix_ao.inputs[6])
-    nt.links.new(ao.outputs["Color"], mix_ao.inputs[7])
-    nt.links.new(mix_ao.outputs[2], bsdf.inputs["Base Color"])
-
-    bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.28
-    bump.inputs["Distance"].default_value = 0.015
-    nt.links.new(brick.outputs["Fac"], bump.inputs["Height"])
-    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
-
-    _set_input(bsdf, "Roughness", 0.84)
-    return mat
+    k = 4.2 / max(0.1, scale)
+    return masonry(
+        name, brick_hex, brick_alt_hex, mortar_hex, size=(0.255 * k, 0.085 * k), joint=0.0048 * k
+    )
 
 
-def mat_glass(tint_hex: str = "#DCE8EE", roughness: float = 0.03, name: str = "Mat_Glass") -> bpy.types.Material:
+def mat_glass(
+    tint_hex: str = "#DCE8EE", roughness: float = 0.03, name: str = "Mat_Glass"
+) -> bpy.types.Material:
     """Physical architectural / storefront glass (IOR 1.52)."""
     if name in bpy.data.materials:
         return bpy.data.materials[name]
@@ -551,45 +515,29 @@ def mat_painted_metal(
     """Ferry hull/railing/bridge painted industrial steel."""
     if name in bpy.data.materials:
         return bpy.data.materials[name]
-    mat, nt, bsdf = _new_mat(name)
-    _set_input(bsdf, "Base Color", hex_to_linear(color_hex))
-    _set_input(bsdf, "Metallic", metallic)
-    _set_input(bsdf, "Roughness", roughness)
-    return mat
+    from .surfacing import surface
+
+    return surface(name, color_hex, "steel" if roughness < 0.2 else "paint", roughness, metallic)
 
 
-def mat_wood(color_hex: str = "#5A4232", roughness: float = 0.68, name: str = "Mat_Wood") -> bpy.types.Material:
-    """Stylized timber/bamboo/deck wood with clean directional wave grain."""
-    if name in bpy.data.materials:
-        return bpy.data.materials[name]
-    mat, nt, bsdf = _new_mat(name)
-    base = hex_to_linear(color_hex)
-    dark = (base[0] * 0.72, base[1] * 0.70, base[2] * 0.68, 1.0)
-    tc = nt.nodes.new("ShaderNodeTexCoord")
-    wave = nt.nodes.new("ShaderNodeTexWave")
-    wave.wave_type = "BANDS"
-    wave.inputs["Scale"].default_value = 12.0
-    wave.inputs["Distortion"].default_value = 3.5
-    ramp = nt.nodes.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].color = dark
-    ramp.color_ramp.elements[1].color = base
-    nt.links.new(tc.outputs["Object"], wave.inputs["Vector"])
-    nt.links.new(wave.outputs["Fac"], ramp.inputs["Fac"])
-    nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+def mat_wood(
+    color_hex: str = "#5A4232", roughness: float = 0.68, name: str = "Mat_Wood"
+) -> bpy.types.Material:
+    """Directionally cut timber, not repeated sine stripes."""
+    from .surfacing import surface
 
-    bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.12
-    bump.inputs["Distance"].default_value = 0.006
-    nt.links.new(wave.outputs["Fac"], bump.inputs["Height"])
-    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
-    _set_input(bsdf, "Roughness", roughness)
-    return mat
+    return surface(name, color_hex, "wood", roughness)
 
 
 def mat_matte(color_hex: str, roughness: float = 0.8, name: str = "Mat_Matte") -> bpy.types.Material:
     """Simple clean stylized matte surface."""
     if name in bpy.data.materials:
         return bpy.data.materials[name]
+    from .surfacing import aged_matte
+
+    aged = aged_matte(name, color_hex, roughness)
+    if aged is not None:
+        return aged
     mat, nt, bsdf = _new_mat(name)
     _set_input(bsdf, "Base Color", hex_to_linear(color_hex))
     _set_input(bsdf, "Roughness", roughness)

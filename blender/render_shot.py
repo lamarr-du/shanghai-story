@@ -3,7 +3,7 @@
 Architecture guarantee (preventing VRAM/datablock leaks):
 - In orchestrator mode (default), each requested shot is spawned in a dedicated child Python
   subprocess (`--worker`) so Blender's memory and GPU state start 100% clean per shot.
-- Supports resume (skipping already-rendered non-empty PNG frames), keyframe still checks
+- Supports resume (skipping complete PNGs of the expected size and bit depth), keyframe still checks
   (`--stills 0.2 0.6 0.9`), and custom frame ranges (`--frame-start` / `--frame-end`).
 
 Examples:
@@ -16,6 +16,7 @@ Examples:
   # Render Shot 01 in Cycles on CPU/OptiX
   python blender/render_shot.py 1 --profile preview --engine cycles --device auto
 """
+
 from __future__ import annotations
 
 import argparse
@@ -28,6 +29,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+
+
+from blender.core.png import valid_png
 
 
 def _render_single_shot_worker(args: argparse.Namespace) -> None:
@@ -44,12 +48,8 @@ def _render_single_shot_worker(args: argparse.Namespace) -> None:
         profile_name=args.profile,
         engine=args.engine,
         device=args.device,
+        samples=args.samples,
     )
-    if args.samples is not None:
-        if scene.render.engine == "CYCLES":
-            scene.cycles.samples = args.samples
-        elif hasattr(scene.eevee, "taa_render_samples"):
-            scene.eevee.taa_render_samples = args.samples
     if args.denoiser is not None and scene.render.engine == "CYCLES":
         scene.cycles.denoiser = args.denoiser
     if args.color_depth is not None:
@@ -60,32 +60,44 @@ def _render_single_shot_worker(args: argparse.Namespace) -> None:
 
     n_frames = shot_frame_count(shot_num)
 
+    size = (
+        scene.render.resolution_x,
+        scene.render.resolution_y,
+        int(scene.render.image_settings.color_depth),
+    )
     if args.stills:
         out_dir = Path(args.out_dir) if args.out_dir else (ROOT / "work" / "stills" / args.profile)
         out_dir.mkdir(parents=True, exist_ok=True)
         for frac in args.stills:
             f = max(1, min(n_frames, int(round(1 + frac * (n_frames - 1)))))
             out_path = out_dir / f"shot{shot_num:02d}_f{f:04d}.png"
-            if args.resume and out_path.is_file() and out_path.stat().st_size > 1024:
+            if args.resume and valid_png(out_path, *size):
                 print(f"[skip] {out_path}", flush=True)
                 continue
             scene.frame_set(f)
             scene.render.filepath = str(out_path)
             tf = time.perf_counter()
             bpy.ops.render.render(write_still=True)
-            print(f"[still] shot {shot_num:02d} frame {f:04d}/{n_frames} -> {out_path.name} ({time.perf_counter() - tf:.2f}s)", flush=True)
+            print(
+                f"[still] shot {shot_num:02d} frame {f:04d}/{n_frames} -> {out_path.name} ({time.perf_counter() - tf:.2f}s)",
+                flush=True,
+            )
     else:
         f_start = max(1, args.frame_start or 1)
         f_end = min(n_frames, args.frame_end or n_frames)
         step = max(1, args.step)
-        out_dir = Path(args.out_dir) if args.out_dir else (FRAMES_ROOT / args.profile / f"shot_{shot_num:02d}")
+        out_dir = (
+            Path(args.out_dir)
+            if args.out_dir
+            else (FRAMES_ROOT / args.profile / f"shot_{shot_num:02d}")
+        )
         out_dir.mkdir(parents=True, exist_ok=True)
 
         rendered = 0
         skipped = 0
         for f in range(f_start, f_end + 1, step):
             out_path = out_dir / f"{f:04d}.png"
-            if args.resume and out_path.is_file() and out_path.stat().st_size > 1024:
+            if args.resume and valid_png(out_path, *size):
                 skipped += 1
                 continue
             scene.frame_set(f)
@@ -112,10 +124,14 @@ def _orchestrate(args: argparse.Namespace) -> None:
             script,
             str(s),
             "--worker",
-            "--profile", args.profile,
-            "--engine", args.engine,
-            "--device", args.device,
-            "--step", str(args.step),
+            "--profile",
+            args.profile,
+            "--engine",
+            args.engine,
+            "--device",
+            args.device,
+            "--step",
+            str(args.step),
         ]
         if args.resume:
             cmd.append("--resume")
@@ -130,11 +146,17 @@ def _orchestrate(args: argparse.Namespace) -> None:
         if args.frame_end is not None:
             cmd += ["--frame-end", str(args.frame_end)]
         if args.out_dir:
-            cmd += ["--out-dir", args.out_dir]
+            target = Path(args.out_dir)
+            if not args.stills and len(shots) > 1:
+                target /= f"shot_{s:02d}"
+            cmd += ["--out-dir", str(target)]
         if args.stills:
             cmd += ["--stills"] + [str(x) for x in args.stills]
 
-        print(f"=== Launching isolated worker for Shot {s:02d} ({args.profile}, {args.engine}) ===", flush=True)
+        print(
+            f"=== Launching isolated worker for Shot {s:02d} ({args.profile}, {args.engine}) ===",
+            flush=True,
+        )
         env = os.environ.copy()
         env.setdefault("SH_VERBOSE", "1")
         res = subprocess.run(cmd, env=env)
@@ -145,20 +167,42 @@ def _orchestrate(args: argparse.Namespace) -> None:
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Render Shanghai · A World in Motion Blender shots.")
     p.add_argument("shots", nargs="*", type=int, help="Shot numbers (1..30). Empty = all 30.")
-    p.add_argument("--profile", choices=("draft", "preview", "final"), default="preview")
-    p.add_argument("--engine", choices=("auto", "eevee", "cycles"), default="auto")
+    p.add_argument("--profile", choices=("scout", "draft", "preview", "final"), default="preview")
+    p.add_argument("--engine", choices=("auto", "eevee", "cycles"), default="cycles")
     p.add_argument("--device", choices=("auto", "cpu", "cuda", "optix"), default="auto")
     p.add_argument("--samples", type=int, default=None, help="Override sample count")
-    p.add_argument("--denoiser", choices=("OPENIMAGEDENOISE", "OPTIX"), default=None, help="Override Cycles denoiser")
+    p.add_argument(
+        "--denoiser",
+        choices=("OPENIMAGEDENOISE", "OPTIX"),
+        default=None,
+        help="Override Cycles denoiser",
+    )
     p.add_argument("--color-depth", choices=("8", "16"), default=None, help="Override PNG bit depth")
-    p.add_argument("--stills", nargs="+", type=float, default=None, help="Fractions in [0, 1] to render as check stills")
+    p.add_argument(
+        "--stills",
+        nargs="+",
+        type=float,
+        default=None,
+        help="Fractions in [0, 1] to render as check stills",
+    )
     p.add_argument("--frame-start", type=int, default=None)
     p.add_argument("--frame-end", type=int, default=None)
     p.add_argument("--step", type=int, default=1)
     p.add_argument("--out-dir", type=str, default=None)
     p.add_argument("--resume", action="store_true", help="Skip already-rendered frames")
     p.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
-    return p.parse_args()
+    args = p.parse_args()
+    if any(i < 1 or i > 30 for i in args.shots):
+        p.error("Each shot must be in 1..30")
+    if args.step < 1 or (args.samples is not None and args.samples < 1):
+        p.error("--step and --samples must be positive")
+    if args.stills and any(not 0 <= x <= 1 for x in args.stills):
+        p.error("--stills fractions must be in [0, 1]")
+    if args.frame_start is not None and args.frame_start < 1:
+        p.error("--frame-start must be at least 1")
+    if args.frame_end is not None and args.frame_end < (args.frame_start or 1):
+        p.error("--frame-end precedes --frame-start")
+    return args
 
 
 if __name__ == "__main__":

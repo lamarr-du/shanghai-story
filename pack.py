@@ -1,34 +1,128 @@
-"""Bundle only authored sources and docs. Verify the archive and the soundtracks."""
+"""Pack a self-contained source tree. Run with --source-only to omit WAV exports."""
+
+from __future__ import annotations
+import argparse
+from hashlib import sha256
 from pathlib import Path
 from shutil import copyfile
-from zipfile import ZipFile,ZIP_DEFLATED
-import os,hashlib
-os.chdir(Path(__file__).resolve().parent)
-base=Path('final')
-base.mkdir(exist_ok=True)
-for a,b in [('music.wav','Music.wav'),('soundtrack.wav','Soundtrack.wav'),('README.md','README.md')]:
-    copyfile(a,base/b)
-    assert Path(a).read_bytes()==(base/b).read_bytes()
-src = [
-    'bike.py', 'city.py', 'cover.py', 'culture.py', 'frame.py', 'future.py',
-    'ink.py', 'landscape.py', 'make.py', 'score.py', 'shanghai.py', 'street.py',
-    'check.py', 'share.py', 'verify.py', 'pack.py', 'requirements.txt',
-    'README.md', '剧本.md',
-]
-for pkg in ('blender', 'post'):
-    if Path(pkg).is_dir():
-        for p in sorted(Path(pkg).rglob('*.py')):
-            if '__pycache__' not in p.parts:
-                src.append(p.as_posix())
-with ZipFile(base/'Shanghai-source.zip','w',compression=ZIP_DEFLATED,compresslevel=9) as z:
-    for name in src:
-        if name.endswith('.py'):compile(Path(name).read_text(encoding='utf-8-sig'),name,'exec')
-        z.write(name)
-with ZipFile(base/'Shanghai-source.zip') as z:
-    assert z.testzip() is None
-    assert all(z.read(n)==Path(n).read_bytes() for n in src)
-    print('Source files checked',len(z.namelist()))
-def digest(p):
-    with p.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
-(base/'SHA256SUMS.txt').write_text(''.join(digest(p)+'  '+p.name+'\n' for p in sorted(base.iterdir()) if p.is_file() and p.name!='SHA256SUMS.txt'),encoding='utf-8')
+from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
+ROOT = Path(__file__).resolve().parent
+# Deliberately not "zip .": no machine paths, local settings or intermediate images.
+TOP = (
+    ".gitignore",
+    "README.md",
+    "剧本.md",
+    "验收报告.md",
+    "requirements.txt",
+    "bike.py",
+    "city.py",
+    "cover.py",
+    "culture.py",
+    "frame.py",
+    "future.py",
+    "ink.py",
+    "landscape.py",
+    "make.py",
+    "score.py",
+    "shanghai.py",
+    "street.py",
+    "check.py",
+    "share.py",
+    "verify.py",
+    "pack.py",
+    "review.py",
+    "check_story.py",
+    "test_pipeline.py",
+)
+REPORTS = ("validation/kinematics.json", "validation/images.json", "validation/qa-timing-final.json")
+
+
+def source_files(root: Path = ROOT) -> list[str]:
+    names = set(TOP)
+    for pkg in ("blender", "post"):
+        for path in (root / pkg).rglob("*.py"):
+            if not any(p.startswith(".") or p == "__pycache__" for p in path.relative_to(root).parts):
+                names.add(path.relative_to(root).as_posix())
+    for doc in REPORTS:
+        if (root / doc).is_file():
+            names.add(doc)
+    for name in names:
+        path = root / name
+        if not path.is_file() or path.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
+            raise ValueError(f"Missing or unsafe package member: {name}")
+    return sorted(names)
+
+
+def pack(root: Path, dest: Path) -> Path:
+    names = source_files(root)
+    dest.mkdir(parents=True, exist_ok=True)
+    output = dest / "Shanghai-source.zip"
+    tmp = output.with_suffix(".part.zip")
+    try:
+        with ZipFile(tmp, "w") as z:
+            for name in names:
+                data = (root / name).read_bytes()
+                if name.endswith(".py"):
+                    compile(data, name, "exec")
+                info = ZipInfo(name, (2026, 12, 14, 0, 0, 0))
+                info.create_system = 3
+                info.external_attr = 0o100644 << 16
+                z.writestr(info, data, compress_type=ZIP_DEFLATED, compresslevel=9)
+        with ZipFile(tmp) as z:
+            if z.testzip() or z.namelist() != names:
+                raise ValueError("ZIP CRC or manifest mismatch.")
+            for name in names:
+                if z.read(name) != (root / name).read_bytes():
+                    raise ValueError(f"Mismatched source bytes: {name}")
+        tmp.replace(output)
+    finally:
+        tmp.unlink(missing_ok=True)
+    print(f"{len(names)} files verified: {output}")
+    return output
+
+
+def digest(path: Path):
+    with path.open("rb") as f:
+        h = sha256()
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--source-only",
+        action="store_true",
+        help="No WAVs required; output just the archive and its hash.",
+    )
+    parser.add_argument("--out-dir", type=Path, default=ROOT / "final")
+    args = parser.parse_args()
+    dest = args.out_dir.resolve()
+    archive = pack(ROOT, dest)
+    checksum = f"{digest(archive)}  {archive.name}\n"
+    archive.with_suffix(".zip.sha256").write_text(checksum, encoding="utf-8")
+    print(checksum.strip())
+    if args.source_only:
+        return
+    for a, b in [
+        ("music.wav", "Music.wav"),
+        ("soundtrack.wav", "Soundtrack.wav"),
+        ("README.md", "README.md"),
+    ]:
+        if not (ROOT / a).is_file():
+            parser.error(f"Run python score.py first. Missing: {a}")
+        copyfile(ROOT / a, dest / b)
+        if digest(ROOT / a) != digest(dest / b):
+            raise ValueError(f"Copy failed: {a}")
+    lines = [
+        f"{digest(path)}  {path.name}\n"
+        for path in sorted(dest.iterdir())
+        if path.is_file() and path.name != "SHA256SUMS.txt"
+    ]
+    (dest / "SHA256SUMS.txt").write_text("".join(lines), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()
