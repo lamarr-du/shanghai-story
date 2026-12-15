@@ -1,0 +1,42 @@
+{
+  "shot01_f0046.png": {
+    "baseline": "432c626faf7e47dcc71ccfb50532f2bbfef732cc811e60a1e68e140783fc44ef",
+    "revision": "6577c00fbd06f9a522193c37a0e2cb7e3545592c540c297d8ad3eab94c04a83e",
+    "width": 1920,
+    "height": 1080,
+    "samples_cap": 12,
+    "motion_blur_shutter": 0.5
+  },
+  "shot07_f0076.png": {
+    "baseline": "63492c40a0cc97da0e68285755d648305f35a2e2f7b56fd33a1482c3ef6beb55",
+    "revision": "fb82f36ffd4d109ca199f749a6af9394e70ab5afcc9729db207675903b50f5c8",
+    "width": 1920,
+    "height": 1080,
+    "samples_cap": 12,
+    "motion_blur_shutter": 0.5
+  },
+  "shot17_f0076.png": {
+    "baseline": "da259182c792fe607788e630f2e3afe0416c41a0a175265e189c59a5c6ff125e",
+    "revision": "3804036a355df882ac53c05243af3cf4d13447bfb8b8e8beb6996f99a05d7ed4",
+    "width": 1920,
+    "height": 1080,
+    "samples_cap": 12,
+    "motion_blur_shutter": 0.5
+  },
+  "shot18_f0060.png": {
+    "baseline": "6ba22b435f59154cdba41d02542a9cdbcd25fae41729dc9a764e1c5ee39d1ead",
+    "revision": "66df70588853fc5b27c82abcc3017c3bf0de63055f0a409aa2633055f82611aa",
+    "width": 1920,
+    "height": 1080,
+    "samples_cap": 12,
+    "motion_blur_shutter": 0.5
+  },
+  "shot23_f0076.png": {
+    "baseline": "7c9be06faca9082bb075da42fcf9b2f5451f5640c5e872d4b0ce9a98743fd16f",
+    "revision": "bca76f1469dd65205221e5c3628d540f0407eede4a9bf0d795b02f72655f0962",
+    "width": 1920,
+    "height": 1080,
+    "samples_cap": 12,
+    "motion_blur_shutter": 0.5
+  }
+}

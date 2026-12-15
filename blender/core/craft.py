@@ -76,8 +76,10 @@ def schedule(obj, field, keys, *, linear=False):
         setattr(obj, field, value)
         obj.keyframe_insert(data_path=field, frame=f)
     if linear:
-        for fc in obj.animation_data.action.fcurves:
-            if fc.data_path == field:
+        target = obj.id_data
+        path = obj.path_from_id(field)
+        for fc in target.animation_data.action.fcurves:
+            if fc.data_path == path:
                 for p in fc.keyframe_points:
                     p.interpolation = "LINEAR"
 
@@ -205,9 +207,7 @@ class Batch:
                 u = (Z if abs(d.z) < 0.95 else X).cross(d).normalized()
             v = d.cross(u).normalized()
             u = v.cross(d)
-            rows.append(
-                [p + (u * cos(tau * j / n) + v * sin(tau * j / n)) * radii[i] for j in range(n)]
-            )
+            rows.append([p + (u * cos(tau * j / n) + v * sin(tau * j / n)) * radii[i] for j in range(n)])
         if len(rows) >= 2:
             self.rings(rows, m, soft, cap)
 

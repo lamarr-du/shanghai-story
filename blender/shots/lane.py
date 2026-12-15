@@ -13,6 +13,7 @@ from blender.assets.garden import plant, tree
 from blender.assets.streets import lettering, sash, rowhouses, street_lamp
 from blender.assets.bike_rider import WHEEL_RADIUS, build_commuter_bike
 from blender.assets.people import hand, drivetrain
+from blender.assets.hands import gripped_handlebar, cuff
 
 
 def houses():
@@ -195,7 +196,16 @@ def cotton():
     b.build()
     # A hand reaches beyond the transom. Dress the wrist and curl the fingers.
     b = Batch("Helping hand", pole)
-    b.rod((0.77, -0.012, 0.112), (0.008, 0, 0.047), 0.078, mat_cotton("C5BEAF", "Lane cuff"), 0.059, 20)
+    cuff(
+        b,
+        (0.008, 0, 0.047),
+        (0.77, -0.012, 0.112),
+        mat_cotton("C5BEAF", "Lane cuff"),
+        mat_cotton("ABA495", "Lane cuff seam"),
+        wide=0.062,
+        ring=0.039,
+        tilt=0.028,
+    )
     hand(b, (-0.051, 0, 0.037), -1, mat_skin_stylized(name="Pole hand"), grip=True)
     b.build()
     shirt = pivot("WhiteShirt_Pivot", pole, (-1.33, 0, -0.104))
@@ -288,9 +298,7 @@ def build(scene):
         (0, 5, 1),
     )
     aim(
-        add_light(
-            "Lane · morning", "AREA", (-0.4, 1.1, 3.65), energy=113, color_hex="FFF1D0", size=2.4
-        ),
+        add_light("Lane · morning", "AREA", (-0.4, 1.1, 3.65), energy=113, color_hex="FFF1D0", size=2.4),
         (0, 4, 1.22),
     )
     bike = build_commuter_bike("LaneBike", location=(0, 1.12, 0))
@@ -299,10 +307,10 @@ def build(scene):
     for sign in (-1, 1):
         pivot_hand = pivot("Lane · grey cuff", root, (sign * 0.26, 0.259, 1.061))
         b = Batch("Lane · trigger hand", pivot_hand)
-        wool = mat_cotton("8F9896", "Cyclist · grey cuff")
-        b.rod((0.087 * sign, -0.445, 0.103), (0.007 * sign, -0.04, 0.017), 0.078, wool, 0.056, 20)
-        b.rod((0.015 * sign, -0.087, 0.027), (0.008 * sign, -0.03, 0.01), 0.063, wool, 0.057, 20)
-        hand(b, (0, 0.009, 0.0), sign, mat_skin_stylized(name="Trigger rider"), grip=True)
+        # Actual local grip endpoints of the swept stem from bike_rider.py.
+        g = (sign * 0.0025, 0.007, -0.043)
+        gripped_handlebar(b, g, (sign * 0.085, -0.082, -0.008), (sign * 0.075, -0.445, 0.073), sign)
+        pivot("Lane · grip registration " + str(sign), pivot_hand, g)
         b.build()
         if sign > 0:
             locate(

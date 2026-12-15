@@ -28,6 +28,15 @@ def bridge(scene):
     rivet = paint("A4AAA7", 0.34, 0.58)
     dark = surface("Bridge · cables", "26353D", "paint", 0.39, 0.61)
     amber = lit("FFC778", 5)
+    ox = surface(
+        "Bridge · red primer exposed at edges",
+        "735B4D",
+        "steel",
+        0.699,
+        0.287,
+        scale=1.87,
+        contrast=0.74,
+    )
     rng = Random(1907)
     # 3.60 m timber footway on the far side of the two principal trusses.
     b = Batch("Waibaidu · sun-bleached timber, heel guard and face rail")
@@ -83,7 +92,21 @@ def bridge(scene):
             b.box((x, -2.295 + 0.141 * side, h * 0.5 - 0.194), (0.347, 0.041, h), flange)
         for jz in range(40):
             for k in (-1, 1):
-                b.ball((x + 0.106 * k, -2.459, jz * 0.139), (0.018, 0.011, 0.018), rivet, 7, 4)
+                z = jz * 0.139
+                p = V((x + 0.106 * k, -2.459, z))
+                b.rod(p + Y * 0.009, p - Y * 0.002, 0.026, ox if (jz + j) % 7 == 0 else flange, n=9)
+                b.ball(p - Y * 0.007, (0.018, 0.011, 0.018), rivet, 9, 5)
+                if jz % 4 == 0:
+                    b.path(
+                        [
+                            p + V((0.026, -0.026, -0.017)),
+                            p + V((0.024, -0.026, -0.039)),
+                            p + V((0.018, -0.025, -0.059)),
+                        ],
+                        0.00156,
+                        ox,
+                        n=5,
+                    )
         # Web member flanked by two angles; cross plates are independent of it.
         p = a + X * 0.056 + Z * 0.228
         q = c - X * 0.056 + Z * (h - 0.021)

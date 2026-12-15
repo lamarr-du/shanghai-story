@@ -10,7 +10,6 @@ from blender.core.craft import (
     X,
     Y,
     Z,
-    frame,
     arc,
     cubic,
     aim,
@@ -24,6 +23,7 @@ from blender.core.materials import mat_skin_stylized, mat_cotton
 from blender.core.lighting import add_light, setup_act_lighting
 from blender.core.camera import create_aim_and_focus_rig
 from blender.assets.bike_rider import build_commuter_bike
+from blender.assets.hands import digit, palm
 from blender.assets.landmarks import build_bund_waterfront, build_huangpu_river
 from .crossing import passenger_boat
 
@@ -36,7 +36,6 @@ def _hand(origin):
     """
     root = pivot("GreySleeve", at=origin)
     skin = mat_skin_stylized("CF936F", "Bell · palm")
-    horn = paint("E3AE97", 0.367)
     wool = mat_cotton("9FA7A5", "Bell · grey wool", sheen=0.251)
     seam = mat_cotton("677372", "Bell · edge", sheen=0.073)
     p = V((0.077, -0.132, 0.016))
@@ -93,30 +92,44 @@ def _hand(origin):
         b.rod(a, a + axis * 0.011, 0.00049, seam, n=5)
     b.build()
     b = Batch("GreySleeve · palm", root)
-    b.rod(p + axis * 0.017, wrist, 0.031, skin, 0.027, n=20)
-    b.ball(wrist, (0.031, 0.027, 0.024), skin, n=22)
     # The grip runs diagonally from (45,-33,-28) to (130,-115,-36) mm.
     grip = V((0.085, -0.074, -0.032))
     tangent = V((0.085, -0.082, -0.008)).normalized()
     cross = Z.cross(tangent).normalized()
-    b.ball(grip - cross * 0.023 + Z * 0.025, (0.041, 0.027, 0.0169), skin, n=22, rot=frame(-0.766))
+    palm(
+        b,
+        [
+            (p + axis * 0.023, 0.026, 0.022),
+            (p - axis * 0.006, 0.028, 0.020),
+            (wrist - Z * 0.004, 0.029, 0.018),
+            (grip - cross * 0.023 + Z * 0.031, 0.038, 0.016),
+            (grip - cross * 0.007 + Z * 0.031, 0.038, 0.014),
+            (grip + cross * 0.007 + Z * 0.0264, 0.0347, 0.0115),
+        ],
+        Z,
+        skin,
+    )
     b.build()
     # Open, slip past the grip, then curl underneath. Translating a closed fist
     # down onto a fixed cylinder would pass all four fingertips through it.
     for k in range(4):
-        knuckle = pivot(
-            "GreySleeve_Knuckle%d" % k, root, grip + tangent * (k - 1.5) * 0.018 + Z * 0.024
-        )
+        knuckle = pivot("GreySleeve_Knuckle%d" % k, root, grip + tangent * (k - 1.5) * 0.018 + Z * 0.024)
         b = Batch("GreySleeve · curved finger %d" % k, knuckle)
         u = -Z * 0.024
         radius = 0.0248 - 0.00039 * abs(k - 1)
         v = 0.0087 - 0.00048 * abs(k - 1)
         pts = [u - cross * 0.026 + Z * 0.023, u - cross * 0.006 + Z * 0.025]
         pts += arc(u, cross * radius, Z * radius, 1.602, -1.978, 17)
-        b.path(pts, [v * (1.151 - 0.354 * i / (len(pts) - 1)) for i in range(len(pts))], skin, n=12)
-        b.ball(pts[1], (0.0103, 0.0105, 0.009), skin, 14)
-        b.ball(pts[-1], 0.0073, skin, 13)
-        b.ball(pts[-2] - Z * 0.0058, (0.006, 0.0063, 0.0023), horn, n=11)
+        digit(
+            b,
+            [pts[k] for k in (0, 1, 4, 7, 10, 13, 16, 19)],
+            [v * 1.09, v * 1.07, v * 0.92, v * 0.81, v * 0.327],
+            [v * 1.04, v * 1.00, v * 0.91, v * 0.87, v * 0.21],
+            skin,
+            cross,
+            quality=2,
+            nail_color="CC9682",
+        )
         b.build()
         schedule(
             knuckle,
@@ -128,12 +141,17 @@ def _hand(origin):
         )
     joint = pivot("GreySleeve_Thumb", root, (0.058, -0.082, -0.011))
     t = Batch("GreySleeve · taper and nail", joint)
-    points = cubic(
-        (0, 0, 0), (-0.021, 0.014, 0.005), (-0.021, 0.041, 0.004), (-0.014, 0.057, 0.008), 18
+    points = cubic((0, 0, 0), (-0.021, 0.014, 0.005), (-0.021, 0.041, 0.004), (-0.014, 0.057, 0.008), 18)
+    digit(
+        t,
+        [points[k] for k in (0, 4, 8, 12, 15, 18)],
+        (0.0164, 0.0152, 0.0128, 0.0115, 0.0034),
+        (0.0147, 0.0134, 0.0118, 0.0101, 0.0029),
+        skin,
+        Z,
+        quality=2,
+        nail_color="D19F89",
     )
-    t.path(points, [0.0159 - 0.0071 * k / 18 for k in range(19)], skin, 13)
-    t.ball(points[-1], (0.0097, 0.01, 0.0093), skin, 16)
-    t.ball(points[-1] + V((-0.0008, -0.001, 0.0082)), (0.0062, 0.0074, 0.0017), horn, n=16)
     t.build()
     locate(
         root,

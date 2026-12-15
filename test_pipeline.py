@@ -11,7 +11,7 @@ import numpy as np
 from blender.core.timing import FPS, LENGTHS, TOTAL_FRAMES, shot_frame_count, shot_global_start_frame
 from blender.core.png import valid_png
 from post.composite import LABELS, frame_plan, read_png, process_frame, _title_layer
-from review import REELS, still, monitor
+from review import reel_intervals, still, monitor
 from verify import signature, motion, check_streams, MIN_MOTION
 from pack import ROOT, pack
 
@@ -32,14 +32,14 @@ class StoryTests(TestCase):
         self.assertEqual(still(Path("tmp"), 4, 0.5).name, "shot04_f0076.png")
         self.assertEqual(still(Path("tmp"), 1, 0.5).name, "shot01_f0046.png")
         self.assertEqual(still(Path("tmp"), 7, 0.08).name, "shot07_f0013.png")
-        for n, (a, b) in REELS.items():
+        for n, _, a, b in reel_intervals():
             self.assertTrue(1 <= a < b <= shot_frame_count(n))
             screen = monitor(n, b, np.zeros((216, 384, 3), np.uint8))
             self.assertEqual(screen.shape, (486, 768, 3))
             # Both text runs stay clear of the frame edge and the middle gutter.
             for band in (screen[:54, :10], screen[:54, 276:310], screen[:54, -10:]):
                 self.assertTrue(np.all(band == (34, 26, 19)))
-        self.assertEqual(sum(b - a + 1 for a, b in REELS.values()), 157)
+        self.assertEqual(sum(b - a + 1 for _, _, a, b in reel_intervals()), 231)
 
     def test_stale_or_missing_frames(self):
         with TemporaryDirectory() as td:

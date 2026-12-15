@@ -27,6 +27,9 @@ from blender.assets.garden import plant, tree
 from blender.assets.streets import rowhouses
 
 
+from blender.assets.hands import cuff, digit, palm
+
+
 def macro_light(scene):
     setup_act_lighting(scene, 1, sun_azimuth_deg=45, enable_volume=False)
     for n in scene.world.node_tree.nodes:
@@ -111,9 +114,7 @@ def dumpling(name, parent, at, seed, hero=False):
         t = rng.random() * tau
         p = point(rng.choice((3, 4, 5, 5, 6)), t)
         r = rng.uniform(0.00016, 0.00094)
-        b.ball(
-            p, (r, r, r * 0.64), rng.choice(("9E4319", "D97919", "F1BB55", "823710", "BB541B")), 6, 4
-        )
+        b.ball(p, (r, r, r * 0.64), rng.choice(("9E4319", "D97919", "F1BB55", "823710", "BB541B")), 6, 4)
     if hero:
         for j in range(301):
             r = 0.0246 * sqrt(rng.random())
@@ -190,6 +191,32 @@ def breakfast(scene):
         pan.ball((x, y, 0.00012), (r, r * 0.87, 0.00043), oil, 8, 4)
         if j % 5 == 0:
             pan.ball((x, y, 0.00015), (0.00112, 0.00051, 0.00039), "5D8A37", 7, 5)
+    seasoning = surface(
+        "Wok · seasoning after successive batches",
+        "453626",
+        "paint",
+        0.44,
+        0.443,
+        scale=29.4,
+        contrast=0.71,
+    )
+    for j in range(27):
+        q = 0.122 + j * 0.00431
+        w = 0.016 + rng.random() * 0.104
+        phi = rng.random() * tau
+        if j % 7:
+            p = V((0, 0.081, -0.000041 + max(0, q - 0.224) * 0.24))
+            pan.path(arc(p, X * q, Y * q, phi, phi + w, 15), 0.000214, seasoning, n=6, cap=False)
+    # Curling edges of oil at the footprint of the buns, not circular garnish.
+    for i in range(23):
+        x, y = rng.uniform(-0.156, 0.139), rng.uniform(-0.108, 0.157)
+        u = rng.uniform(0.0021, 0.0102)
+        p = V((x, y, 0.00021))
+        arr = [
+            p + V((u * cos(a) * (1 + 0.154 * sin(3 * a)), u * sin(a) * 0.67, 0.00018 * sin(a)))
+            for a in (tau * k / 13 for k in range(14))
+        ]
+        pan.path(arr, 0.00032, oil, n=5, cap=False)
     pan.build()
     for j, (x, y) in enumerate(
         [
@@ -359,7 +386,9 @@ def liquid(root, hero):
 
 def coffee_cup(at, hero):
     table = pivot("Yuyuan · service", at=at, yaw=0 if hero else pi)
-    enamel = paint("FBF0D9", 0.202)
+    enamel = surface(
+        "Yuyuan · handmade warm porcelain", "FAECD4", "clay", 0.223, 0.06, scale=6.57, contrast=0.285
+    )
     jade = paint("255856", 0.205, 0.2)
     gold = paint("BB8D4E", 0.21, 0.76)
     saucer = Batch("Yuyuan · saucer and coffee spoon", table)
@@ -462,39 +491,64 @@ def coffee_cup(at, hero):
         fingers = pivot("Café · handle contact", cup)
         h = Batch("Café · reaching wrist", fingers)
         skin = mat_skin_stylized("DBA27D", "Yuyuan hand")
-        h.rod(
+        cuff(
+            h,
+            (0.144, -0.001, 0.072),
             (0.435, -0.054, 0.16),
-            (0.146, 0, 0.069),
-            0.046,
-            mat_cotton("58746B", "Café sleeve"),
-            0.037,
-            14,
+            mat_cotton("58746B", "Café sleeve", 0.31),
+            mat_cotton("476259", "Café bound cuff", 0.185),
+            wide=0.049,
+            ring=0.029,
+            tilt=0.011,
         )
-        h.ball((0.118, 0, 0.053), (0.042, 0.019, 0.033), skin, 18)
-        for i in range(4):
-            y = 0.008 - i * 0.003
-            z = 0.049 - i * 0.014
-            h.path(
-                [
-                    (0.114, y, z),
-                    (0.089, y + 0.008, z),
-                    (0.063, y + 0.011, z),
-                    (0.058 if i < 2 else 0.072, y - 0.001, z - 0.003),
-                ],
-                [0.009, 0.0082, 0.0076, 0.0061],
-                skin,
-                9,
-            )
-        h.path(
+        palm(
+            h,
             [
-                (0.116, -0.014, 0.069),
-                (0.092, -0.022, 0.069),
-                (0.074, -0.013, 0.063),
-                (0.064, -0.006, 0.058),
+                ((0.152, -0.001, 0.061), 0.024, 0.017),
+                ((0.131, -0.001, 0.056), 0.029, 0.018),
+                ((0.109, 0.001, 0.047), 0.032, 0.017),
+                ((0.094, 0.006, 0.043), 0.026, 0.012),
             ],
-            [0.012, 0.011, 0.009, 0.008],
+            -Y,
             skin,
-            10,
+        )
+        # The smallest finger stabilizes the outside. The first two bridge the
+        # actual handle C-curve in two different heights rather than crossing clay.
+        for i in range(4):
+            z = 0.064 - i * 0.0139
+            y = 0.002 + i * 0.0019
+            x = (0.073, 0.077, 0.077, 0.086)[i]
+            digit(
+                h,
+                [
+                    (0.108, y - 0.003, z),
+                    (0.095, y + 0.004, z),
+                    (0.082, y + 0.011, z - 0.003),
+                    (x, y + 0.015, z - 0.003),
+                    (x - 0.003, y + 0.013, z - 0.006),
+                ],
+                (0.0088, 0.0081, 0.0074, 0.0061, 0.0021),
+                (0.009, 0.0083, 0.0075, 0.0064, 0.0021),
+                skin,
+                Y,
+                quality=2,
+                nail_color="D39D83",
+            )
+        digit(
+            h,
+            [
+                (0.134, -0.016, 0.059),
+                (0.113, -0.022, 0.075),
+                (0.095, -0.017, 0.074),
+                (0.083, -0.008, 0.066),
+                (0.073, -0.006, 0.064),
+            ],
+            (0.013, 0.0115, 0.0097, 0.0077, 0.0025),
+            (0.012, 0.0117, 0.0092, 0.0075, 0.0023),
+            skin,
+            Z,
+            quality=2,
+            nail_color="DAA38B",
         )
         h.build()
         locate(fingers, (1, (0.159, 0.04, 0.052)), (21, (0, 0, 0)), (120, (0, 0, 0)))
@@ -521,6 +575,39 @@ def cafe(scene):
     b.box((-0.04, 0.393, 0.723), (1.265, 0.755, 0.051), walnut)
     for j in range(11):
         b.box((-0.04, 0.071 + j * 0.066, 0.751), (1.264, 0.0656, 0.008), walnut)
+    varnish = surface(
+        "Café · scratches in the finish", "875C40", "wood", 0.493, scale=3.25, contrast=0.371
+    )
+    for x, y, a in (
+        (0.063, 0.112, -0.83),
+        (-0.162, 0.258, 0.95),
+        (0.267, 0.219, 1.63),
+        (-0.395, 0.381, 2.115),
+    ):
+        for j in range(3):
+            r = 0.0514 + j * 0.0018
+            b.path(
+                arc((x, y, 0.75595), X * r, Y * r, a + j * 0.21, a + 2.87 + j * 0.17, 36),
+                0.00016,
+                varnish,
+                n=4,
+                cap=False,
+            )
+    for j in range(10):
+        x = -0.627 + j * 0.119
+        b.path(
+            cubic(
+                (x, 0.026, 0.75595),
+                (x + 0.031, 0.074, 0.7561),
+                (x + 0.067, 0.098, 0.75598),
+                (x + 0.135, 0.099, 0.75598),
+                10,
+            ),
+            0.00015,
+            varnish,
+            n=4,
+            cap=False,
+        )
     b.box((0, 1.39, 1.13), (5, 0.15, 2.52), surface("Café · plaster", "725642", "lime"))
     b.box((0, 0.5, 2.61), (5.4, 2.97, 0.12), "594231")
     for k in range(-3, 4):

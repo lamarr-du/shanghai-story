@@ -14,6 +14,7 @@ TOP = (
     "README.md",
     "剧本.md",
     "验收报告.md",
+    "二轮精修.md",
     "requirements.txt",
     "bike.py",
     "city.py",
@@ -35,7 +36,17 @@ TOP = (
     "check_story.py",
     "test_pipeline.py",
 )
-REPORTS = ("validation/kinematics.json", "validation/images.json", "validation/qa-timing-final.json")
+REPORTS = (
+    "validation/kinematics.json",
+    "validation/images.json",
+    "validation/qa-timing-final.json",
+    "validation/round2-kinematics.json",
+    "validation/round2-images.json",
+    "validation/round2-baseline.json",
+    "validation/round2-hd.json",
+    "validation/round2-shoe-detail.json",
+    "validation/round2-qa-timing.json",
+)
 
 
 def source_files(root: Path = ROOT) -> list[str]:

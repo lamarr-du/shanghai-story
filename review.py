@@ -25,16 +25,32 @@ ROOT = Path(__file__).resolve().parent
 SHOTS = range(1, len(LENGTHS) + 1)
 # Inclusive. Frames are consecutive; titles, grain and interpolation are all off.
 REELS = {
-    4: (65, 82),
-    7: (64, 78),
-    16: (33, 58),
-    17: (48, 67),
-    21: (25, 36),
-    25: (67, 83),
-    29: (62, 90),
-    30: (15, 34),
+    2: (12, 28),
+    4: (70, 81),
+    5: (17, 33),
+    7: (65, 78),
+    11: (45, 57),
+    16: (36, 51),
+    17: (40, 57),
+    18: (42, 53),
+    21: (26, 37),
+    23: (64, 77),
+    25: (69, 83),
+    27: (58, 69),
+    28: (68, 81),
+    29: (72, 89),
+    30: (17, 31),
 }
-CAP = {1: 5, 4: 9, 17: 9, 22: 9, 23: 6, 25: 6, 26: 5, 27: 6, 28: 6, 29: 5, 30: 5}
+CAP = {n: 9 for n in SHOTS}
+REEL_SPP = 4
+
+
+def reel_intervals():
+    for n, (first, last) in REELS.items():
+        yield n, f"{n:02d}", first, last
+        if n == 18:
+            # The camera leaves the horn and finds the two offset foot taps.
+            yield n, "18-derby", 101, 112
 
 
 def run(*argv):
@@ -42,7 +58,7 @@ def run(*argv):
     sp.run([sys.executable, *map(str, argv)], check=True)
 
 
-def render(base: Path, device: str):
+def render(base: Path, device: str, *, resume=False):
     def call(shots, profile, target, *flags):
         run(
             ROOT / "blender/render_shot.py",
@@ -56,21 +72,23 @@ def render(base: Path, device: str):
             "--out-dir",
             target,
             *flags,
+            *(("--resume",) if resume else ()),
         )
 
-    for spp in (4, 5, 6, 9):
+    call(SHOTS, "draft", base / "proof", "--stills", ".50", "--samples", 9)
+    call(SHOTS, "scout", base / "extrema", "--stills", ".08", ".92", "--samples", REEL_SPP)
+    for n, group, a, b in reel_intervals():
         call(
-            [n for n in SHOTS if CAP.get(n, 4) == spp],
-            "draft",
-            base / "proof",
-            "--stills",
-            ".50",
+            [n],
+            "scout",
+            base / "reels" / group,
+            "--frame-start",
+            a,
+            "--frame-end",
+            b,
             "--samples",
-            spp,
+            REEL_SPP,
         )
-    call(SHOTS, "scout", base / "extrema", "--stills", ".08", ".92")
-    for n, (a, b) in REELS.items():
-        call([n], "scout", base / "reels" / f"{n:02d}", "--frame-start", a, "--frame-end", b)
 
 
 def still(base: Path, n: int, fraction: float) -> Path:
@@ -120,7 +138,7 @@ def monitor(n: int, f: int, img: np.ndarray) -> np.ndarray:
     canvas = np.empty((486, 768, 3), np.uint8)
     canvas[:54] = (34, 26, 19)
     canvas[54:] = cv.resize(img, (768, 432), interpolation=cv.INTER_LINEAR)
-    left, right = f"SHOT {n:02d}   /   F {f:03d}", "SCOUT 384x216   /   2 SPP   /   1:3 SPEED"
+    left, right = f"SHOT {n:02d}   /   F {f:03d}", f"SCOUT 384x216   /   {REEL_SPP} SPP   /   1:3 SPEED"
     face = cv.FONT_HERSHEY_SIMPLEX
     margin = 18
     end = margin + cv.getTextSize(left, face, 0.69, 2)[0][0]
@@ -186,10 +204,10 @@ def audit(base: Path, target: Path):
     ]
     with sp.Popen(cmd, stdin=sp.PIPE) as encoder:
         try:
-            for n, (start, end) in REELS.items():
+            for n, group, start, end in reel_intervals():
                 track = []
                 for f in range(start, end + 1):
-                    path = base / "reels" / f"{n:02d}" / f"{f:04d}.png"
+                    path = base / "reels" / group / f"{f:04d}.png"
                     img = frame_check(base, path, (384, 216), records)
                     track.append(signature(img))
                     encoder.stdin.write(monitor(n, f, img).tobytes())
@@ -199,6 +217,7 @@ def audit(base: Path, target: Path):
                 samples.append(
                     dict(
                         shot=n,
+                        segment=group,
                         first=start,
                         last=end,
                         lag7_median=round(med, 4),
@@ -211,7 +230,7 @@ def audit(base: Path, target: Path):
         finally:
             if encoder.poll() is None:
                 encoder.kill()
-    expected = sum(b - a + 1 for a, b in REELS.values())
+    expected = sum(b - a + 1 for _, _, a, b in reel_intervals())
     probed = sp.check_output(
         [
             "ffprobe",
@@ -233,14 +252,44 @@ def audit(base: Path, target: Path):
         rendered_png_count=len(records),
         reel_frames=expected,
         review_fps=FPS // 3,
+        raw_reel_profile="scout",
+        raw_reel_spp=REEL_SPP,
+        same_settings_baseline_spp=9,
         keyframes=keyframes,
         reels=samples,
         files=records,
     )
     (target / "images.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(
-        f"{len(records)} PNG checks, {len(samples)} motion samples, {expected} decoded review frames."
-    )
+    print(f"{len(records)} PNG checks, {len(samples)} motion samples, {expected} decoded review frames.")
+
+
+def compare(base: Path, before: Path, target: Path):
+    """Compare the same local frames using an independently rendered source tree."""
+    target.mkdir(exist_ok=True, parents=True)
+    records = {}
+    for n in SHOTS:
+        path = still(base, n, 0.5)
+        a = frame_check(before, before / path.name, (960, 540), records)
+        b = read_png(path)
+        im = np.empty((615, 1932, 3), np.uint8)
+        im[:] = (35, 28, 20)
+        im[69:609, :960] = a
+        im[69:609, 972:] = b
+        frame = path.stem[-4:]
+        cv.putText(
+            im,
+            f"SHOT {n:02d}   /   FRAME {int(frame):03d}   /   CYCLES CPU   /   960 x 540   /   9 SPP LIMIT",
+            (17, 27),
+            cv.FONT_HERSHEY_SIMPLEX,
+            0.68,
+            (184, 216, 242),
+            1,
+            cv.LINE_AA,
+        )
+        for x, words in ((17, "BEFORE / c8bad70"), (990, "AFTER / MATERIAL AND DETAIL PASS")):
+            cv.putText(im, words, (x, 53), cv.FONT_HERSHEY_SIMPLEX, 0.62, (206, 190, 167), 1, cv.LINE_AA)
+        write_jpg(target / f"shot-{n:02d}-before-after.jpg", im, 93)
+    (target / "baseline-frames.json").write_text(json.dumps(records, indent=2) + "\n", encoding="utf-8")
 
 
 def timing_test(base: Path, target: Path):
@@ -277,6 +326,12 @@ def main():
     p = ArgumentParser(description=__doc__)
     p.add_argument("--base", default=ROOT / "work/review", type=Path)
     p.add_argument("--render", action="store_true", help="Rebuild the selected Cycles frames first.")
+    p.add_argument(
+        "--resume", action="store_true", help="Resume only an unchanged source revision and settings."
+    )
+    p.add_argument(
+        "--baseline", type=Path, help="Optional c8bad70 midpoint PNG directory, 960x540 at 9 spp."
+    )
     p.add_argument("--device", choices=("cpu", "auto", "cuda", "optix"), default="cpu")
     p.add_argument(
         "--timing", action="store_true", help="Also encode the watermarked held-frame A/V test."
@@ -284,9 +339,13 @@ def main():
     args = p.parse_args()
     base = args.base.resolve()
     target = base / "report"
+    if args.resume and not args.render:
+        p.error("--resume requires --render from the same source and settings.")
     if args.render:
-        render(base, args.device)
+        render(base, args.device, resume=args.resume)
     audit(base, target)
+    if args.baseline:
+        compare(base, args.baseline.resolve(), target / "comparison")
     if args.timing:
         timing_test(base, target)
 

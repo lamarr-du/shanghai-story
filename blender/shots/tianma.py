@@ -71,6 +71,25 @@ def structure():
     for z in (2.4, 5.15):
         for x in range(-32, -15, 2):
             b.box((x, -13.27, z), (1.26, 0.28, 1.26), navy)
+    # Doorway rails, maintenance ladder and fastenings around the azimuth deck.
+    cat = surface("Tianma · floor grating", "69777C", "steel", 0.58, 0.62, scale=0.422)
+    for j in range(47):
+        z = 7.94 + j * 0.173
+        b.rod((3.06, -13.17, z), (3.75, -13.17, z), 0.024, grey, n=6)
+        if j % 5 == 0:
+            for x in (3.06, 3.75):
+                b.rod((x, -13.17, z), (x, -14.05, z), 0.027, steel, n=5)
+    for x in (3.06, 3.75):
+        b.rod((x, -13.17, 7.89), (x, -13.17, 16.7), 0.039, grey, n=8)
+    for i in range(48):
+        angle = tau * i / 48
+        d = V((cos(angle), sin(angle), 0))
+        p = d * 14.241 + Z * 13.02
+        b.beam(p - d * 0.249 + Z * 1.13, p + d * 0.35 - Z * 0.37, 0.053, grey, 0.119)
+        b.ball(p + Z * 0.31, (0.05, 0.038, 0.064), cat, 8, 4)
+        if i % 8 in (1, 2, 5):
+            b.box(p - d * 0.622 + Z * 2.612, (0.739, 0.357, 0.375), cat, angle)
+            b.rod(p + Z * 2.614, p + Z * 3.464, 0.048, steel, n=7)
     b.build()
     dish = pivot("Tianma_DishPivot", root, (0, 0, 36.1))
     dish.rotation_euler = (0.466, -0.224, -0.396)
@@ -97,6 +116,10 @@ def structure():
                 loop=False,
             )
             b.rod(p(lo, a), p(hi, a), 0.037, grey, n=5)
+            if i >= 4 and j % 3 == 0:
+                for u in (lo + 0.427, hi - 0.427):
+                    o = p(u, a + 0.0017, 0.058)
+                    b.rod(o - Z * 0.101, o + Z * 0.036, 0.067, offwhite, 0.052, n=6)
         b.path([p(hi, tau * k / 128) for k in range(129)], 0.068, grey, n=6)
     for i in range(48):
         t = i * tau / 48

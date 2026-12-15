@@ -36,7 +36,26 @@ def room():
     tile = surface("M50 · worked plaster", "A39B87", "lime")
     metal = paint("AE8B5D", 0.35, 0.59)
     b = Batch("M50 · sawtooth bays, winches, gridded tall windows")
-    b.box((0, 5, -0.086), (16, 17, 0.161), pine)
+    b.box((0, 5, -0.092), (16, 17, 0.161), pine)
+    floor = [
+        surface("M50 · reused boards " + c, c, "wood", 0.668, scale=0.749)
+        for c in ("736350", "645647", "675649", "76604B", "7C6A53")
+    ]
+    for k in range(70):
+        x = -7.96 + 0.2298 * k
+        shift = 0.544 * (k % 5)
+        for j in range(7):
+            y = -2.8 + 2.658 * j + shift
+            b.box((x, y, -0.0072), (0.226, 2.652, 0.0142), floor[(j + k * 3) % 5])
+            if -0.7 < y < 7.0 and k % 3 != 1:
+                for side in (-1, 1):
+                    b.rod(
+                        (x + side * 0.062, y - 1.28, -0.001),
+                        (x + side * 0.062, y - 1.28, 0.00011),
+                        0.0031,
+                        iron,
+                        n=7,
+                    )
     b.box((0, 9.13, 3), (15, 0.363, 6.7), brick)
     b.box((0, 4.64, 6.48), (16, 10.5, 0.28), iron)
     for x in (-7, 7):
@@ -260,6 +279,14 @@ def tailor(scene):
     for k in (-1, 1):
         plate.box((k * 0.1211, 0, -0.00562), (0.238, 0.227, 0.0082), editor)
         plate.box((0, k * 0.059, -0.00562), (0.0041, 0.111, 0.0082), editor)
+    engraved = surface("Throat plate · darkened gauge marks", "7A8583", "steel", 0.54, 0.36, scale=7.61)
+    for j in range(10):
+        z = -0.00151 + 0.000033
+        x = -0.0257 - j * 0.00521
+        w = 0.0092 if j % 3 == 0 else 0.00649
+        plate.rod((x, 0.01984, z), (x, 0.01984 + w, z), 0.000158, engraved, n=6)
+        if j in (1, 4, 7):
+            plate.rod((x - w * 0.119, 0.0161, z), (x + w * 0.119, 0.0161, z), 0.000149, engraved, n=5)
     plate.build(0.00032)
     cloth = pivot("Fabric_Pivot")
     b = Batch("Tailor · cloth and double welt", cloth)

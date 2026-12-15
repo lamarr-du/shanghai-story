@@ -12,6 +12,7 @@ from mathutils import Vector as V
 from blender.core.craft import Batch, Z, Y, arc, paint, lit, frame, schedule, cubic
 from blender.core.materials import mat_skin_stylized, mat_cotton, hex_to_linear
 from blender.core.surfacing import Surface
+from blender.core.fibres import skin_finish
 
 # height, half-width, forward most coordinate (without nose), rear
 PROFILE = [
@@ -51,10 +52,12 @@ def _face(x, z):
     return (
         base
         + 0.013 * bell(0, 0.121, 0.010, 0.031)
-        + 0.017 * bell(0, 0.103, 0.010, 0.010)
-        + 0.0075 * bell(0.009, 0.101, 0.007, 0.006)
+        + 0.0151 * bell(0, 0.102, 0.0104, 0.0098)
+        + 0.0069 * bell(0.0097, 0.101, 0.007, 0.006)
         - 0.004 * bell(0.031, 0.139, 0.018, 0.010)
-        + 0.0047 * bell(0.035, 0.117, 0.019, 0.013)
+        + 0.0043 * bell(0.0365, 0.117, 0.022, 0.0138)
+        - 0.0018 * bell(0.058, 0.096, 0.016, 0.023)
+        + 0.0012 * sin(83 * x + 3 * z) * bell(0.027, 0.137, 0.036, 0.042)
         + 0.0021 * bell(0.034, 0.154, 0.025, 0.008)
         + 0.003 * bell(0, 0.078, 0.027, 0.018)
         - 0.0015 * bell(0, 0.088, 0.003, 0.007)
@@ -77,9 +80,11 @@ def _complexion(figure, skin, base_color):
         crease = front * (bell(0.032, 0.144, 0.022, 0.006) + 0.56 * bell(0.031, 0.133, 0.022, 0.004))
         shade = (
             1
-            - 0.145 * crease
-            - 0.068 * front * bell(0, 0.087, 0.006, 0.008)
-            - 0.098 * bell(0.014, 0.026, 0.059, 0.022)
+            - 0.134 * crease
+            - 0.083 * front * bell(0, 0.087, 0.006, 0.008)
+            - 0.103 * bell(0.014, 0.026, 0.059, 0.022)
+            - 0.041 * front * bell(0.057, 0.102, 0.017, 0.035)
+            + 0.046 * front * bell(0.041, 0.126, 0.014, 0.010)
         )
         tint.data[v.index].color = (
             rgb[0] * (1 + 0.061 * rose) * shade,
@@ -90,9 +95,7 @@ def _complexion(figure, skin, base_color):
     g = Surface(skin)
     vertex = g.node("VertexColor", -530, 441)
     vertex.layer_name = "Complexion"
-    g.finish(
-        vertex.outputs["Color"], g.map(g.noise(132), 0.43, 0.608), g.bump(g.noise(500), 0.000087, 0.22)
-    )
+    skin_finish(skin, vertex.outputs["Color"], face=True)
 
 
 def portrait(
@@ -110,6 +113,7 @@ def portrait(
     n = 104 if detail else 50
     close = name.startswith(("Zhangyuan_", "FerryCommuter"))
     skin = mat_skin_stylized(shade, name=("Portrait_" if close else "Skin_") + name)
+    lid_mat = mat_skin_stylized(shade, name="Lids_" + name) if close else skin
     human = Batch(f"{name} · sculpt and ears", head)
     rows = []
     for j in range(89 if detail else 35):
@@ -153,9 +157,15 @@ def portrait(
         _complexion(figure, skin, shade)
 
     cosmetics = Batch(f"{name} · lips brows and jewellery", head)
-    upper = "A3473F" if bun else "9B543F"
-    lower = "CB665A" if bun else "BA765D"
-    brow = "3A2724"
+    upper = paint("A76052" if bun else "9B6858", 0.585)
+    lower = paint("BC7569" if bun else "B47C65", 0.463)
+    for lip in (upper, lower):
+        g = Surface(lip)
+        ridges = g.noise(1649, detail=2, vector=g.stretch((1, 0.53, 0.1336)), distort=0.21)
+        g.wire(g.bump(ridges, 0.000093, 0.408), g.bs.inputs["Normal"])
+        g.bs.inputs["Subsurface Weight"].default_value = 0.105
+        g.bs.inputs["Subsurface Scale"].default_value = 0.0029
+    brow = "57423A"
     lash = "2B1B22"
     width = 0.023 if bun else 0.021
     liprows = []
@@ -185,8 +195,8 @@ def portrait(
     # Reverse across x for normals pointing toward +Y.
     cosmetics.rings([r[::-1] for r in liprows[:3]], lower, loop=False)
     cosmetics.rings([r[::-1] for r in liprows[2:]], upper, loop=False)
-    cosmetics.path([V(q) + Y * 0.00084 for q in liprows[2]], 0.00063, "75352D", 6)
-    cosmetics.path([V(q) + Y * 0.00043 for q in liprows[1][13:21]], 0.00045, "F6B096", 5)
+    cosmetics.path([V(q) + Y * 0.00084 for q in liprows[2]], 0.00030, "77493D", 6)
+    cosmetics.path([V(q) + Y * 0.00043 for q in liprows[1][13:21]], 0.00026, "C59083", 5)
     for side in (-1, 1):
         # Brows follow the orbital ridge.
         path = []
@@ -195,15 +205,33 @@ def portrait(
             x = side * (0.012 + 0.044 * u)
             z = 0.156 + 0.005 * sin(pi * u) - 0.0014 * u
             path.append((x, _face(x, z) + 0.00125, z))
-        cosmetics.path(path, [0.0023 * (1 - 0.79 * (i / 17) ** 3) for i in range(18)], brow, 7)
+        cosmetics.path(path, [0.00138 * (1 - 0.792 * (i / 17) ** 3) for i in range(18)], brow, 7)
+        if close:
+            rnd = Random(550 + side)
+            for i in range(54):
+                t = rnd.uniform(0.01, 1)
+                x = side * (0.0116 + 0.0442 * t)
+                z = 0.1548 + 0.0053 * sin(pi * t) - 0.0017 * t + 0.00125 * rnd.uniform(-0.74, 0.52)
+                q0 = V((x, _face(x, z) + 0.00082, z))
+                z1 = z + rnd.uniform(0.0012, 0.0033) * (1 - 0.25 * t)
+                x1 = x + side * (0.00135 + 0.0038 * t)
+                q1 = V((x1, _face(x1, z1) + 0.00063, z1))
+                cosmetics.rod(
+                    q0,
+                    q1,
+                    rnd.uniform(0.000087, 0.000215),
+                    rnd.choice(("3E2C28", "58413B", "594137")),
+                    0.000075,
+                    n=5,
+                )
         eye = Batch(f"{name} · almond {'L' if side == -1 else 'R'}", head)
         xc = 0.0315 * side
         zc = 0.138
 
         def rim(u, d):
-            x = xc + side * 0.017 * u
+            x = xc + side * (0.0165 if close else 0.017) * u
             a = 1 - u * u
-            z = zc + 0.00155 * u + d * (0.0071 if d > 0 else 0.0045) * a
+            z = zc + 0.0019 * u + d * (0.00643 if d > 0 else 0.0038) * a
             return V((x, _face(x, z) + 0.0011 + 0.0021 * a * (1 - d * d), z - zc))
 
         eye.rings(
@@ -211,7 +239,7 @@ def portrait(
                 [rim(i / 10 - 1, d) for i in (range(20, -1, -1) if side == 1 else range(21))]
                 for d in (-1, -0.5, 0, 0.55, 1)
             ],
-            paint("E0C9BA", 0.3),
+            paint("CFC0B0", 0.316),
             loop=False,
         )
         # Iris discs, catchlights and brows are intentionally not painted onto a texture.
@@ -222,7 +250,7 @@ def portrait(
         # the cheek instead of disappearing edge-on when the passenger turns.
         iris_rot = frame(-side * 0.414) if name == "FerryCommuter1" else None
         iris = Batch(f"{name} · glance {side}") if close else eye
-        grow = 1.09 if close else 1.0
+        grow = 1.018 if close else 1.0
         iris.ball(
             at + Y * 0.00033,
             (grow * 0.0056, 0.00155, grow * 0.00582),
@@ -243,18 +271,18 @@ def portrait(
             at + Y * 0.0021, (0.00335, 0.0006, 0.00423), paint("160E12", 0.18), 16, 9, rot=iris_rot
         )
         iris.ball(
-            at + V((-0.00165, 0.00292, 0.0024)), (0.00118, 0.00068, 0.00118), lit("FFF2D9", 1.4), 8
+            at + V((-0.00165, 0.00292, 0.0024)), (0.00074, 0.00039, 0.00064), lit("FFF2D9", 0.47), 8
         )
         eye.path(
             [rim(i / 10 - 1, 1) + Y * 0.0009 for i in range(21)],
-            [0.00058 + 0.00082 * sin(i * pi / 24) for i in range(21)],
+            [0.00039 + 0.00048 * sin(i * pi / 24) for i in range(21)],
             lash,
             6,
         )
-        eye.path([rim(i / 10 - 1, -1) + Y * 0.00075 for i in range(21)], 0.00048, "91523F", 5)
+        eye.path([rim(i / 10 - 1, -1) + Y * 0.00075 for i in range(21)], 0.00031, "A56854", 5)
         for k in range(4):
             p = rim(0.67 + k * 0.08, 1) + Y * 0.00095
-            eye.rod(p, p + V((side * 0.0035, 0.0004, 0.0025 + k * 0.00027)), 0.00069, lash, 0.00008, 5)
+            eye.rod(p, p + V((side * 0.0035, 0.0004, 0.0025 + k * 0.00027)), 0.00033, lash, 0.000052, 5)
         if close:
             crease = []
             for i in range(15):
@@ -284,19 +312,69 @@ def portrait(
                     ],
                 )
         f = 34 + (sum(map(ord, name)) % 13)
-        schedule(
-            e,
-            "scale",
-            [
-                (f - 3, (1, 1, 1)),
-                (f, (1, 1, 0.06)),
-                (f + 3, (1, 1, 1)),
-                (f + 43, (1, 1, 0.88)),
-                (f + 67, (1, 1, 1)),
-                (f + 70, (1, 1, 0.06)),
-                (f + 73, (1, 1, 1)),
-            ],
-        )
+        if close:
+            for top in (True, False):
+
+                def patch(closed, build):
+                    lid = Batch(f"{name} · sliding {'upper' if top else 'lower'} lid {side}", head)
+                    skin_rows = []
+                    for j in range(11):
+                        v = j / 10
+                        row = []
+                        for i in range(45):
+                            u = i / 22 - 1
+                            # The uncompressed iris remains behind the lids while blinking.
+                            d = (-0.917 if top else -0.94) if closed else (1.06 if top else -1.04)
+                            border = rim(u, d)
+                            x = border.x + (u * 0.0063 * side) * v
+                            z = border.z + zc + (0.012 if top else -0.0071) * v * (1 - u * u) ** 0.38
+                            inside = (border.y - _face(border.x, border.z + zc)) * (1 - v) ** 1.7
+                            if top and closed:
+                                inside = max(
+                                    inside,
+                                    (0.0028 + 0.0012 * sin(pi * v))
+                                    * (1 - u * u) ** 0.69
+                                    * (1 - v) ** 0.6,
+                                )
+                            if not closed:
+                                inside = max(inside, 0.00062 * sin(pi * v) * (1 - u * u))
+                            y = _face(x, z) + inside + 0.00068 * (1 - v) + 0.000045
+                            row.append((x, y, z))
+                        skin_rows.append(row)
+                    lid.rings([r[:: (-1 if side == 1 else 1)] for r in skin_rows], lid_mat, loop=False)
+                    if top:
+                        lid.path(
+                            [V(pt) + V((0, 0.00025, 0)) for pt in skin_rows[0]],
+                            [0.00034 + 0.00045 * sin(i * pi / 44) for i in range(45)],
+                            lash,
+                            n=6,
+                        )
+                    return lid.build() if build else lid.p
+
+                o = patch(False, True)
+                o.shape_key_add(name="Open")
+                blink = o.shape_key_add(name="Blink")
+                for item, pt in zip(blink.data, patch(True, False)):
+                    item.co = pt
+                schedule(
+                    blink,
+                    "value",
+                    [(f - 4, 0), (f, 0.997), (f + 4, 0), (f + 65, 0), (f + 70, 1), (f + 74, 0)],
+                )
+            # Original upper rim is internal. The lid mesh above carries the outer lash line.
+        else:
+            schedule(
+                e,
+                "scale",
+                [
+                    (f - 3, (1, 1, 1)),
+                    (f, (1, 1, 0.09)),
+                    (f + 4, (1, 1, 1)),
+                    (f + 66, (1, 1, 1)),
+                    (f + 70, (1, 1, 0.09)),
+                    (f + 74, (1, 1, 1)),
+                ],
+            )
         if bun or companion:
             brass = paint("E7BB72", 0.19, 0.84)
             cosmetics.ball((side * 0.081, 0.012, 0.097), 0.0047, brass, 12)
@@ -345,7 +423,7 @@ def portrait(
             line = cubic(a, b, c, d, 22)
             coiffure.path(
                 line,
-                [(0.004 + 0.004 * sin(pi * j / 22)) * (1 if j < 20 else 0.64) for j in range(23)],
+                [(0.00245 + 0.00338 * sin(pi * j / 22)) * (1 if j < 20 else 0.69) for j in range(23)],
                 rng.choice(strands),
                 7,
             )
@@ -362,14 +440,13 @@ def portrait(
             7,
         )
     if detail:
-        for i in range(74):
-            t = (i + rng.uniform(-0.41, 0.37)) * tau / 74
+        for i in range(129):
+            t = (i + rng.uniform(-0.41, 0.37)) * tau / 129
             bend = 0.31 + 0.2 * cos(t * 2.6)
             pts = [
-                scalp(t + bend * f + 0.039 * sin(pi * f), f) * 1.002
-                for f in (j / 16 for j in range(16))
+                scalp(t + bend * f + 0.039 * sin(pi * f), f) * 1.002 for f in (j / 16 for j in range(16))
             ]
-            coiffure.path(pts, rng.uniform(0.00029, 0.001), rng.choice(strands), 5)
+            coiffure.path(pts, rng.uniform(0.00014, 0.00053), rng.choice(strands), 5)
     if close and bun:
         # Fine flyaways interrupt the much heavier graphic waves at the temples.
         for side in (-1, 1):

@@ -142,6 +142,43 @@ def ferry(scene):
     for y in (69, 72, 75):
         b.rod((8, y, 38.13), (10, y, 45.04), 1.52, orange, n=12)
         b.rod((10, y, 45.04), (10.3, y, 46.55), 1.54, blue, n=12)
+    graze = surface("Liner · rain seams and exhaust tint", "B8B8AB", "paint", 0.469, 0.19, scale=0.524)
+    tread = surface("Liner · teak safety deck", "AC8C6E", "wood", 0.704, scale=0.681)
+    primer = surface("Liner · dark hatch seal", "665E54", "paint", 0.671, 0.16)
+    for z in (1.328, 7.108, 8.364, 10.6, 13.82):
+        pnts = [station(j / 72, z, 0.028) for j in range(3, 73)]
+        b.path(pnts, 0.042 if z in (8.364, 13.82) else 0.027, graze if z > 7.3 else primer, n=6)
+    for i in range(37):
+        t = 0.0771 + 0.0247 * i
+        if i % 3 != 0:
+            a = station(t, 7.403, 0.042)
+            c = station(t, 14.11, 0.042)
+            b.path(cubic(a, a + Z * 1.221, c - Z * 0.811, c, 9), 0.013, graze, n=5, cap=False)
+        p = station(t, 14.137, 0.066)
+        b.rod(p, p + Z * 0.213, 0.128, iron, n=7)
+        b.rod(p + Z * 0.192, p + Z * 0.239, 0.173, pale, n=8)
+        if i in (4, 13, 23, 34):
+            y = p.y + 0.41
+            x = p.x
+            b.path(arc((x, y, 14.681), X * 0.371, Z * 0.371, n=33), 0.083, orange, n=8)
+            for k in (-1, 1):
+                b.box((x + k * 0.3, y + 0.08, 14.55), (0.068, 0.147, 0.249), pale)
+            for k in range(17):
+                b.box((x - 1.445 + k * 0.172, y + 0.637, 14.19), (0.163, 1.167, 0.094), tread)
+    for i in range(8):
+        x = -38.21 + i * 1.24
+        b.rod((x, 64.11, 35.63), (x, 64.518, 36.82), 0.025, iron, n=6)
+        b.rod((x - 0.423, 64.51, 36.87), (x + 0.36, 64.50, 36.87), 0.021, iron, n=6)
+    for y in (71.9, 90.17):
+        b.rod((-36.85, y, 37.85), (-35.26, y, 39.95), 0.082, iron, n=9)
+        for k in range(4):
+            b.rod(
+                (-36.724 + k * 0.296, y - 0.418, 38.147 + k * 0.381),
+                (-36.724 + k * 0.296, y + 0.418, 38.147 + k * 0.381),
+                0.048,
+                pale,
+                n=6,
+            )
     b.build()
     lettering("W U S O N G", (-22, 65.07, 10.714), 1.07, blue)
     wharf = Batch("Baoshan · bollards and ferry landing")

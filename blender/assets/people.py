@@ -6,61 +6,58 @@ ordinary Blender keys. No runtime drivers, scene callbacks, or external rigs.
 """
 
 from __future__ import annotations
-from math import sin, cos, pi, tau, sqrt, radians
+from math import sin, cos, pi, tau, sqrt, radians, exp
 from mathutils import Vector as V, Euler, Quaternion
 from blender.core.craft import Batch, pivot, X, Y, Z, arc, cubic, paint, lit, schedule
 from blender.core.scene import ensure_collection, damped_step
 from blender.core.materials import mat_cotton, mat_leather, mat_skin_stylized, mat_silk_vermilion
 from .portrait import portrait
+from .hands import hand as hand
+from .tailor import boot as boot_mesh, lapels, stitch
 
 
 def _loft(b, profile, mat, fold=0.0, n=32):
     """Rows are height, half-width, half-depth, optional centre offsets in Y and X."""
+    paths = []
+    for row in profile:
+        paths.append((*row, *(0.0 for _ in range(5 - len(row)))))
     rows = []
-    for j, row in enumerate(profile):
-        z, x, y = row[:3]
-        off = row[3] if len(row) > 3 else 0
-        off_x = row[4] if len(row) > 4 else 0
+    for k in range((len(paths) - 1) * 3 + 1):
+        i = min(len(paths) - 2, k // 3)
+        u = k / 3 - i
+        a, c = paths[i], paths[i + 1]
+        z = a[0] * (1 - u) + c[0] * u
+        prev = paths[max(0, i - 1)]
+        nxt = paths[min(len(paths) - 1, i + 2)]
+        v = [
+            (2 * u**3 - 3 * u**2 + 1) * a[j]
+            + (-2 * u**3 + 3 * u**2) * c[j]
+            + 0.5 * (u**3 - 2 * u**2 + u) * (c[j] - prev[j])
+            + 0.5 * (u**3 - u**2) * (nxt[j] - a[j])
+            for j in (1, 2, 3, 4)
+        ]
+        x, y, off, off_x = v
         section = []
-        for i in range(n):
-            t = tau * i / n
+        for j in range(n):
+            t = tau * j / n
             ripple = fold * (
-                sin(7 * t + 0.31 * j) + 0.52 * cos(13 * t - 0.47 * j) + 0.53 * sin(5 * t + 1.8 * j)
+                sin(7 * t + z * 15.95) + 0.52 * cos(13 * t - z * 7.15) + 0.349 * sin(5 * t + z * 32.6)
             )
+            # Structural folds collect at the hem, curved elbow and tailored waist.
+            if fold and (paths[-1][0] - paths[0][0]) > 0.14:
+                t0 = (z - paths[0][0]) / (paths[-1][0] - paths[0][0])
+                ripple += (
+                    fold
+                    * 1.733
+                    * sin(27 * t0 + 1.497 * sin(2 * t) + 0.454 * cos(t))
+                    * exp(-(((t0 - 0.219) / 0.169) ** 2))
+                )
+                ripple += (
+                    fold * 0.739 * cos(32 * t0 - 1.52 * cos(4 * t)) * exp(-(((t0 - 0.85) / 0.231) ** 2))
+                )
             section.append(((x + ripple) * cos(t) + off_x, (y + ripple) * sin(t) + off, z))
         rows.append(section)
     b.rings(rows, mat, cap=True)
-
-
-def hand(b, at, sign, skin, *, grip=False, size=1):
-    p = V(at)
-
-    def q(x, y, z):
-        return p + V((sign * x, y, z)) * size
-
-    b.ball(p, (0.022 * size, 0.036 * size, 0.046 * size), skin, 14)
-    for i in range(4):
-        y = (i - 1.5) * 0.0155
-        l = (0.050, 0.061, 0.064, 0.054)[i]
-        pts = [
-            q(0, y, -0.014),
-            q(-0.001, y * 1.05, -0.038),
-            q(-0.006 - 0.018 * grip, y, -0.022 - l * 0.60),
-            q(-0.014 - 0.023 * grip, y * 0.95, -0.02 - l * (0.75 if grip else 1)),
-        ]
-        b.path(pts, [0.009, 0.0084, 0.0072, 0.0059], skin, 8)
-        b.ball(pts[-1], 0.006 * size, skin, 8)
-    b.path(
-        [
-            q(-0.007, 0.011, 0.018),
-            q(-0.018, 0.038, -0.005),
-            q(-0.024, 0.043, -0.028),
-            q(-0.018, 0.037, -0.038),
-        ],
-        [s * size for s in (0.012, 0.011, 0.009, 0.007)],
-        skin,
-        8,
-    )
 
 
 def build_person(
@@ -102,28 +99,26 @@ def build_person(
         (0.487, 0.090, 0.079),
         (0.493, 0.069, 0.07),
     ]
-    _loft(b, profile, jacket, 0.0028, 40)
+    _loft(b, profile, jacket, 0.003591 if tailored else 0.00349, 48)
     piping = mat_silk_vermilion("C6372E", name="Vermilion_bound_edge") if hero else lining
     brass = paint("C69958", 0.24, 0.72)
-    _loft(
-        b,
-        [
-            (0.461, 0.106, 0.085),
-            (0.475, 0.097, 0.084),
-            (0.484, 0.088, 0.08),
-            (0.495, 0.076, 0.072),
-            (0.524, 0.069, 0.067),
-            (0.538, 0.069, 0.066),
-        ],
-        jacket,
-        0.00056,
+    thread = mat_cotton(
+        "B16A57" if hero else ("A89575" if friend else "647075"), name="Thread_" + name, sheen=0.231
     )
-    for z, w, h in ((0.487, 0.085, 0.078), (0.536, 0.070, 0.066)):
-        b.path(arc((0, 0, z), X * w, Y * h, n=48), 0.004 if hero else 0.0023, piping, 7)
+    lapels(b, piping, thread, jacket, lining, hero)
     # Crisp center placket, five loop fasteners, stitched pockets, a centre-back seam.
     for sign in (-1, 1):
         seam = [(sign * 0.009, ry + (off[0] if off else 0) + 0.003, z) for z, _, ry, *off in profile]
-        b.path(seam, 0.0025, piping if hero and sign == 1 else lining, 6)
+        b.path(seam, 0.0017, piping if hero and sign == 1 else lining, 6)
+        if hero or tailored or name.startswith("FerryCommuter"):
+            stitch(
+                b,
+                [V(x) + V((sign * 0.0027, 0.00144, 0.0022)) for x in seam],
+                thread,
+                0.0069,
+                0.694,
+                0.00054,
+            )
         b.path(
             [(sign * 0.055, 0.093, 0.073), (sign * 0.085, 0.081, 0.061), (sign * 0.127, 0.069, 0.043)],
             0.004,
@@ -237,6 +232,34 @@ def build_person(
                 )
                 sleeve.path(arc((0, 0, -0.255), X * 0.043, Y * 0.042, n=25), 0.003, piping)
                 sleeve.ball((k * 0.043, 0.003, -0.238), 0.0057, brass, 8)
+            if not upper:
+                for hh, rad in ((-0.254, 0.045), (-0.267, 0.044)):
+                    rs = arc((0, 0, hh), X * rad, Y * (rad - 0.002), n=34)
+                    stitch(sleeve, rs, thread, 0.0053, 0.65, 0.00058)
+                stitch(
+                    sleeve,
+                    [(0, -0.041, -0.254), (0, -0.044, -0.189), (0, -0.055, -0.101), (0, -0.056, -0.033)],
+                    thread,
+                    0.0059,
+                    0.626,
+                    0.00048,
+                )
+            else:
+                for x0 in (k * 0.045, k * 0.0475):
+                    stitch(
+                        sleeve,
+                        [
+                            (x0, 0.015, -0.279),
+                            (x0 + 0.005 * k, -0.009, -0.199),
+                            (x0 + 0.013 * k, -0.017, -0.108),
+                            (x0, -0.012, -0.013),
+                            (x0 * 0.657, -0.008, 0.022),
+                        ],
+                        thread,
+                        0.0058,
+                        0.576,
+                        0.00059,
+                    )
             sleeve.build()
         handmesh = Batch(wrist.name + " · thumb and four fingers", wrist, col)
         hand(handmesh, (0, 0, -0.022), k, skin, grip=riding or cap)
@@ -283,29 +306,7 @@ def build_person(
         )
         shin.build()
         boot = Batch(name + " · sole and laces " + lr, ankle, col)
-        _loft(
-            boot,
-            [
-                (-0.053, 0.05, 0.124, 0.053),
-                (-0.038, 0.054, 0.127, 0.053),
-                (-0.023, 0.053, 0.117, 0.051),
-                (0.005, 0.05, 0.083, 0.022),
-                (0.028, 0.047, 0.061, 0.006),
-                (0.054, 0.039, 0.048),
-            ],
-            shoe,
-            0,
-            22,
-        )
-        _loft(boot, [(-0.054, 0.053, 0.126, 0.053), (-0.041, 0.055, 0.128, 0.053)], "201D21", 0, 20)
-        for j in range(4):
-            boot.rod(
-                (-0.027, 0.044 + j * 0.012, 0.029 - j * 0.007),
-                (0.027, 0.05 + j * 0.012, 0.027 - j * 0.007),
-                0.0025,
-                "A18C70",
-                n=5,
-            )
+        boot_mesh(boot, shoe, k, name)
         boot.build()
         rig["leg_" + lr] = hip
         rig["knee_" + lr] = knee

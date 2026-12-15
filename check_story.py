@@ -50,7 +50,10 @@ def bike_test(name, f, m, *, riding=False, ramp=False, launch=False):
         m.sample("front_y_m", front.y)
         m.sample("rear_y_m", rear.y)
     travel = -R * (axles[0].rotation_euler.x + (root.rotation_euler.x if ramp else 0))
-    m.max("axle_phase_difference_rad", abs(axles[1].rotation_euler.x - axles[0].rotation_euler.x))
+    m.max(
+        "axle_phase_difference_rad",
+        abs(axles[1].rotation_euler.x - axles[0].rotation_euler.x),
+    )
     m.sample(name + "_travel_m", travel)
     centre = (front + rear) * 0.5
     m.roll(name, centre, travel)
@@ -122,18 +125,41 @@ class Meter:
             ("pivot_registration_m", 0.00001),
             ("wingtarget_ndc", 0.00001),
             ("redjoin_max_px_UHD", 0.035),
+            ("lane_grip_centre_error_m", 0.00017),
+            ("no_heave_on_wake_m", 0.00001),
+            ("wake_xy_registration_error_m", 0.00001),
+            ("fingertip_shape_tracking_error_m", 0.00085),
+            ("valve_to_fingertip_centre_m", 0.0073),
         ]:
             if tag in self.metrics:
                 self.expect(self.metrics[tag] < limit, f"{tag} >= {limit}")
         if n in (1, 29):
             self.expect(self.metrics["thumb_pad_to_lever_m"] < 0.0145, "Thumb misses lever")
         elif n == 7:
-            self.expect(self.metrics["minimum_arch_clearance_m"] > 1, "Sampan violates central arch")
+            self.expect(
+                self.metrics["minimum_arch_clearance_m"] > 1,
+                "Sampan violates central arch",
+            )
         elif n == 16:
             self.expect(self.metrics["turn_deg_range"] > 33.99, "Fabric did not turn")
             self.expect(self.metrics["presser_lift_m_range"] > 0.009, "Presser foot stuck")
         elif n == 17:
             self.expect(self.metrics["head_yaw_deg_range"] > 35, "Hero did not turn")
+            for tag in ("hero_blink_0_range", "hero_blink_1_range"):
+                self.expect(
+                    self.metrics.get(tag, 0) > 0.98,
+                    "Eyelids not closing to the registered frame",
+                )
+        elif n == 18:
+            first = self.series["ListenerShoe_0_1_toe_height_m"]
+            second = self.series["ListenerShoe_1_-1_toe_height_m"]
+            a = max(range(100, 112), key=lambda f: first[f])
+            b = max(range(100, 112), key=lambda f: second[f])
+            self.metrics["delayed_toe_peak_frames"] = b - a
+            self.expect(3 <= b - a <= 6, "The jazz foot taps no longer keep the offset beats")
+            self.expect(
+                all(max(seq) - min(seq) > 0.055 for seq in (first, second)), "Foot tap is too flat"
+            )
         elif n in (21, 24):
             for axle in ("front", "rear"):
                 s = self.series[axle + "_y_m"]
@@ -141,14 +167,20 @@ class Meter:
                 j = next(j for j in range(1, len(s)) if s[j - 1] <= 0 < s[j])
                 t = (j - s[j] / (s[j] - s[j - 1])) / FPS
                 self.metrics[axle + "_crossing_sec"] = t + sum(LENGTHS[: n - 1])
-                self.expect(abs(t - (1 if axle == "front" else 1.75)) < 0.005, "Ramp cue out of sync")
+                self.expect(
+                    abs(t - (1 if axle == "front" else 1.75)) < 0.005,
+                    "Ramp cue out of sync",
+                )
         elif n == 22:
             self.expect(self.metrics["gap_m_range"] > 0.38, "Ferry sightline did not open")
         elif n == 25:
             hits = self.series["visible"]
             self.metrics["frames_hidden"] = hits.count(0.0)
             self.metrics["visible_intervals"] = [[f + 1, g + 1] for f, g in intervals(hits)]
-            self.expect(hits[0] == hits[-1] == 1.0 and 0.0 in hits, "Expected reveal/occlusion/reveal")
+            self.expect(
+                hits[0] == hits[-1] == 1.0 and 0.0 in hits,
+                "Expected reveal/occlusion/reveal",
+            )
         elif n == 26:
             self.expect(self.metrics["star_u_range"] > 0.01, "Static guiding star")
         elif n == 30:
@@ -168,7 +200,10 @@ def evaluate(n):
     movers = [o for o in nodes if o.animation_data or o.constraints or o == cam]
     meshes = [o for o in nodes if o.type == "MESH" and not o.hide_render]
     m.expect(bool(meshes), "No mesh to render")
-    m.expect(not any(im.source == "FILE" and im.filepath for im in bpy.data.images), "External image")
+    m.expect(
+        not any(im.source == "FILE" and im.filepath for im in bpy.data.images),
+        "External image",
+    )
     fingerprint = hashlib.sha256()
     animated = set()
     if n == 7:
@@ -176,6 +211,41 @@ def evaluate(n):
         # A conservative swept bound, including sculler, hat, oar and roof.
         parts = [o for o in boat.children_recursive if o.type == "MESH" and "wake" not in o.name]
         clearance = math.inf
+    wakes = [o for o in nodes if o.name.endswith("_WaterTrace")]
+    water = bpy.data.objects.get("HuangpuRiver")
+    if wakes and water:
+        z_water = (water.matrix_world @ water.data.vertices[0].co).z
+        m.metrics["wake_count"] = len(wakes)
+    banks = [
+        o for o in meshes if o.name.startswith(("Bund · battered granite quay", "Lujiazui · piazza"))
+    ]
+    hull_clear = 0
+    ferry_cut = None
+    if n in (1, 20, 27, 28, 29, 30):
+        house = next(o for o in meshes if o.name.startswith("Bund · ashlar"))
+        # The bay has an unoccluded depth through the stone front plane, not a
+        # plane pasted outside the elevation. Use asset-local coordinates.
+        ok, loc, _, _ = house.ray_cast((0.67, -0.136, 13.032), (0, 1, 0), distance=2.82)
+        m.expect(ok and 0.392 < loc.y < 1.61, "Customs window aperture blocked or hollow")
+        if ok:
+            m.metrics["customs_window_depth_m"] = round(loc.y, 6)
+    if n in (22, 23, 27, 28):
+        aperture = next(o for o in meshes if o.name.startswith("SWFC · weather skin"))
+        okay, _, _, _ = aperture.ray_cast((0, -40, 206.5), (0, 1, 0), distance=80)
+        struct_hit, _, _, _ = aperture.ray_cast((9.6, -40, 206.5), (0, 1, 0), distance=80)
+        m.expect(not okay and struct_hit, "SWFC skybridge opening or pier geometry")
+        m.metrics["swfc_aperture_passes_center_ray"] = not okay
+    if n == 18:
+        fingers = [obj("Trumpet · articulated finger " + str(i)) for i in range(3)]
+        m.metrics["tracked_valves"] = len(fingers)
+        shoes = []
+        for j in range(2):
+            for side in (-1, 1):
+                hinge = obj(f"ListenerShoe_{j}_{side}")
+                mesh = next(o for o in hinge.children if o.type == "MESH")
+                tread = [v.co.copy() for v in mesh.data.vertices if v.co.z < 0.009]
+                tip = min(tread, key=lambda q: q.y)
+                shoes.append((mesh, tread, tip, hinge.name))
     for f in range(1, count + 1):
         scene.frame_set(f)
         # Only transforms are measured here. Neither film grain nor OIDN can
@@ -195,6 +265,87 @@ def evaluate(n):
                 tip = point("GreySleeve_Thumb", (-0.014, 0.057, 0.008))
                 pad = point("HeroBike_Bell_LeverPivot", (0.0474, -0.0204, -0.0024))
                 m.max("thumb_pad_to_lever_m", (tip - pad).length)
+        if wakes and water:
+            for w in wakes:
+                p = w.matrix_world.translation
+                v = w.constraints[0].target.matrix_world.translation
+                m.max("no_heave_on_wake_m", abs(p.z - z_water))
+                m.max("wake_xy_registration_error_m", math.hypot(p.x - v.x, p.y - v.y))
+        if wakes and water and banks:
+            # Sweep station pairs at sea level over the asset's actual shoreline
+            # meshes, not over a 2D outline written for a different camera.
+            bank_inverse = [(o, o.matrix_world.inverted()) for o in banks]
+            for w in wakes:
+                vessel = w.constraints[0].target
+                for x, y in (
+                    (-13.65, 2.03),
+                    (-13.65, -2.03),
+                    (-7.45, 3.71),
+                    (-7.45, -3.71),
+                    (5.6, 3.71),
+                    (5.6, -3.71),
+                    (9.75, 2.88),
+                    (9.75, -2.88),
+                    (14.77, 0),
+                ):
+                    p = vessel.matrix_world @ V((x, y, 0))
+                    for o, inv in bank_inverse:
+                        q = inv @ V((p.x, p.y, z_water + 0.582))
+                        down = inv.to_3x3() @ (-V((0, 0, 1)))
+                        hit, _, _, _ = o.ray_cast(q, down.normalized(), distance=0.578 * down.length)
+                        hull_clear += 1
+                        if hit:
+                            m.expect(
+                                False,
+                                f"Boat waterline station crosses a bank: {vessel.name}/{f}/{x}",
+                            )
+        if (n, f) in ((22, count), (23, 1)):
+            o = obj("PassingFerry")
+            wake = obj("PassingFerry_WaterTrace")
+            src = wake.children[0].data.materials[0].node_tree
+            wave = next(n for n in src.nodes if n.type == "TEX_NOISE" and n.noise_dimensions == "4D")
+            ferry_cut = [*o.matrix_world.translation, wave.inputs["W"].default_value]
+        if n == 2 and f >= 22:
+            for sg in (-1, 1):
+                witness = point("Lane · grip registration " + str(sg))
+                # These endpoints come from the actual mesh builder's stem and swept tube.
+                bar = point("LaneBike_SteerPivot", (sg * 0.2625, -0.054, 0.178))
+                m.max("lane_grip_centre_error_m", (witness - bar).length)
+        if n == 18:
+            depsgraph = bpy.context.evaluated_depsgraph_get()
+            for i, finger in enumerate(fingers):
+                ev = finger.evaluated_get(depsgraph)
+                # The last 22 vertices in the geometric digit are the terminal skin ring;
+                # the keratin plate and seam use later vertices.
+                pos = (
+                    sum(
+                        (v.co for v in ev.data.vertices[28 * 22 : 29 * 22]),
+                        V((0, 0, 0)),
+                    )
+                    / 22
+                )
+                tip = ev.matrix_world @ pos
+                witness = point("Trumpet_Pad_" + str(i))
+                button = point("Valve_" + str(i), (0, 0, 0.0038))
+                m.max("fingertip_shape_tracking_error_m", (tip - witness).length)
+                m.max("valve_to_fingertip_centre_m", (tip - button).length)
+            for mesh, tread, toe, name in shoes:
+                mat = mesh.matrix_world
+                floor = min((mat @ v).z for v in tread)
+                m.max("derby_heel_floor_error_m", abs(floor))
+                m.sample(name + "_toe_height_m", (mat @ toe).z)
+                m.expect(
+                    -0.0019 < floor < 0.006,
+                    f"Tapping shoe lost floor support: {name}/{f}",
+                )
+        if n == 17:
+            animated_lids = [
+                o
+                for o in meshes
+                if "sliding upper lid" in o.name and o.name.startswith("Zhangyuan_Hero")
+            ]
+            for k, o in enumerate(animated_lids):
+                m.sample("hero_blink_" + str(k), o.data.shape_keys.key_blocks["Blink"].value)
         if n == 4:
             for name in ("Wukang", "WukangFriend"):
                 bike_test(name, f, m, riding=True)
@@ -231,13 +382,19 @@ def evaluate(n):
                     f"Pivot without needle/foot clearance: {f}",
                 )
         if n == 17:
-            m.sample("head_yaw_deg", math.degrees(obj("Zhangyuan_Hero_Head").rotation_euler.z))
+            m.sample(
+                "head_yaw_deg",
+                math.degrees(obj("Zhangyuan_Hero_Head").rotation_euler.z),
+            )
         if n == 19:
             bike_test("Bridge", f, m)
         if n in (21, 24):
             bike_test("Board" if n == 21 else "Landing", f, m, ramp=True)
         if n == 22:
-            m.sample("gap_m", (point("FerryCommuter1_Root") - point("FerryCommuter2_Root")).length)
+            m.sample(
+                "gap_m",
+                (point("FerryCommuter1_Root") - point("FerryCommuter2_Root")).length,
+            )
         if n == 25:
             target = point("Nanpu_Hero", (0, -0.162, 1.48))
             origin = cam.matrix_world.translation
@@ -257,6 +414,10 @@ def evaluate(n):
     if n == 7:
         m.metrics["minimum_arch_clearance_m"] = clearance
         m.expect(math.isfinite(clearance), "Sampan never passed the arch")
+    if hull_clear:
+        m.metrics["waterline_clearance_rays"] = hull_clear
+    if ferry_cut:
+        m.metrics["passing_ferry_cut_position_and_wake_clock"] = ferry_cut
     m.expect(bool(animated), "No changing transforms")
     result = dict(
         shot=n,
@@ -291,6 +452,19 @@ def main():
         key = "matched_camera_hand_and_boat"
         if rows[1][key] != rows[29][key]:
             rows[29]["failures"].append("01 and 29 have different motion")
+    if 22 in rows and 23 in rows:
+        name = "passing_ferry_cut_position_and_wake_clock"
+        a, b = rows[22]["metrics"][name], rows[23]["metrics"][name]
+        dx, dy, dz, dw = [v - u for u, v in zip(a, b)]
+        rows[23]["metrics"]["passing_ferry_at_cut_step_m"] = math.sqrt(dx * dx + dy * dy + dz * dz)
+        rows[23]["metrics"]["wake_at_cut_phase_step"] = dw
+        if not (
+            abs(dx - 9.56 / FPS) < 1e-4
+            and abs(dy - 0.406 / FPS) < 1e-4
+            and abs(dz) < 0.01
+            and 0.0 < dw < 0.017
+        ):
+            rows[23]["failures"].append("Ferry path or wake clock jumps at the cut")
     frames = sum(r["frames"] for r in rows.values())
     ok = not any(r["failures"] for r in rows.values()) and (len(rows) != 30 or frames == TOTAL_FRAMES)
     args.out.parent.mkdir(parents=True, exist_ok=True)

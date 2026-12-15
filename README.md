@@ -2,9 +2,9 @@
 
 一声车铃，把夜晚江边和清晨弄堂接在一起。骑车人穿过石库门、武康大楼和外白渡桥，推车上渡轮。直到有人侧身让开，观众才看见完整的陆家嘴。最后，他收回撑地的脚，骑进下一片树影。
 
-**这是可以重建全部 30 镜的 Blender 源工程，不是预渲染影片。** 以 `1c19d07` 为底，保留 [六章剧本](剧本.md)、30 fps / 120 秒剪辑与原作配乐。`9e24223` 的二维版只用于审美对照。场景、人物、灯光、镜头、动画与材质都由本工程构建；没有把照片、AI 图像、贴图包或旧版画面铺进场景。人物是风格化的三维造型，城市按镜头取景建模，不是实景测绘。
+**这是可以重建全部 30 镜的 Blender 源工程，不是预渲染影片。** 本轮以 c8bad70 为对照精修外滩、江船、陆家嘴、树木、人物与服饰，在保留 [六章剧本](剧本.md)、30 fps / 120 秒剪辑与原作配乐的前提下检查全部镜头。没有把照片、AI 图像、贴图包或旧版画面铺进场景。人物是风格化三维造型，城市按镜头取景建模，不是实景测绘。
 
-[逐镜修改、验收数字与适用边界](验收报告.md) · [逐帧几何结果](validation/kinematics.json) · [渲染样本清单](validation/images.json) · [带标记的音画时序测试](validation/qa-timing-final.json)
+[第二轮逐镜说明、实景摄影参考、复现及验证边界](二轮精修.md) · [新版逐帧几何结果](validation/round2-kinematics.json) · [新版渲染样本](validation/round2-images.json) · [首轮验收报告](验收报告.md)
 
 ## 1. 安装
 
@@ -64,7 +64,7 @@ python review.py --render --device cpu
 
 - `test_pipeline.py`：剪辑时钟、PNG 精度与 CRC、断帧拒绝、字幕字形、淡入淡出、颗粒误报以及源包完整性。需要字幕字体。
 - `check_story.py`：在 bpy 中实际构建场景，依次求值 3,600 个整数帧，输出 `work/kinematics.json`。也可选镜，例如 `python check_story.py 4 7 16 17 21 24 25 30 --out work/focus.json`。这不是渲染，也不是所有网格的通用碰撞求解器。
-- `review.py --render`：用原生渲染入口建立 `work/review/{proof,extrema,reels}`，生成全部 30 镜的三时点与 8 段连续样本。`work/review/report/` 包含联络表、分镜三联页、原图哈希和 `motion-x033.mp4`。慢放片为 384×216 原图放大 2 倍，加帧号，10 fps、无声。已有样本只重做检查，运行 `python review.py`。
+- `review.py --render`：用原生渲染入口建立 `work/review/{proof,extrema,reels}`，生成全部 30 镜的三时点与 16 段连续样本。本轮中帧统一 960×540 / 9 spp 上限，两端与连续段统一 384×216 / 4 spp 上限。也可加 --baseline 指定基线中帧目录，得到同设置、同帧的前后对照。`work/review/report/` 包含联络表、分镜三联页、原图哈希和 `motion-x033.mp4`。慢放片为 384×216 原图放大 2 倍，加帧号，10 fps、无声。已有样本只重做检查，运行 `python review.py`。
 - 另加 `--timing` 可在运行 `python score.py` 之后，把每镜一个静帧暂时延展到原时长，验证字幕、声音和编码。片内与元数据均标明 **TIMING PROOF**。检查器必须识别全部 30 镜为低运动，才算通过这项反例测试。不能把这份时钟测试当成动画。
 - 静帧快速通览：`python blender/render_shot.py --profile draft --device cpu --samples 4 --stills .5` 后执行 `python post/composite.py --stills-contact work/stills/draft --out work/contact.jpg`。
 

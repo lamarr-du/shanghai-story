@@ -356,6 +356,10 @@ def bay(scene):
     strand = "B59969"
     red = "A34326"
 
+    dew = paint("526B65", 0.104, 0.38)
+    fleck = surface("Net · frayed bright ends", "AC926B", "silk", 0.792, scale=0.87)
+    salts = Random(41831)
+
     def knot(i, j):
         return V((i * 0.109, -0.026 * cos(i * 0.82 + j * 0.49) + 0.004 * sin(j * 3), j * 0.095))
 
@@ -391,6 +395,19 @@ def bay(scene):
             if near:
                 b.path(arc(p, X * 0.008, Y * 0.006 + Z * 0.006, n=12), 0.0024, strand, 5)
                 b.rod(p, p + V((0.014, 0.001, 0.011)), 0.0019, twine, 0.00043, 5)
+                for k in range(7):
+                    ex = V(
+                        (
+                            salts.uniform(-0.011, 0.011),
+                            salts.uniform(-0.004, 0.004),
+                            salts.uniform(-0.019, 0.015),
+                        )
+                    )
+                    a = p + ex * 0.225
+                    b.path([a, a + ex * 0.67, a + ex], [0.00083, 0.00045, 0.00009], fleck, n=4)
+                if (i + j) % 6 == 2:
+                    r = salts.uniform(0.0019, 0.0037)
+                    b.ball(p + V((r, -0.004, -0.011)), (r, r * 0.94, r * 1.43), dew, n=12, lat=7)
     repair = [
         knot(-2, 0),
         knot(-1, 1),
@@ -514,7 +531,17 @@ def dongtan(scene):
         for i in range(len(rows[0]) - 1):
             p = rows[j][i]
             z = p[2]
-            mat = peat if z < 0.51 else salt if z < 0.889 else moss if z < 1.376 else reed
+            xf, yf = p[:2]
+            exposed = z + 0.112 * sin(xf * 0.176 + yf * 0.293) + 0.073 * cos(yf * 0.374)
+            mat = (
+                peat
+                if exposed < 0.378
+                else salt
+                if exposed < 0.771
+                else moss
+                if exposed < 1.284
+                else reed
+            )
             b.poly([p, rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]], mat, True)
     for i in range(2578):
         x = rng.uniform(-61, 98)
@@ -529,7 +556,7 @@ def dongtan(scene):
                 b,
                 q,
                 (rng.uniform(0.04, 0.46), 0.046, rng.uniform(0.74, 1.465)),
-                0.109,
+                0.049,
                 rng.choice(("A58A49", "BE9E61", "BD9E53", "7E783D")),
             )
     b.build()

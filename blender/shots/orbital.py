@@ -2,10 +2,9 @@
 
 from math import tau, pi, sin, cos, radians
 from random import Random
-from blender.core.craft import Batch, X, Y, Z, V, arc, paint, lit, locate, aim, schedule
+from blender.core.craft import Batch, X, Y, Z, V, arc, frame, paint, lit, locate, aim, schedule
 from blender.core.surfacing import surface
 from blender.core.lighting import add_light, setup_act_lighting
-from blender.core.materials import mat_skyscraper_facade, mat_emissive
 from blender.core.camera import create_cinema_camera
 from blender.assets.landmarks import (
     build_astronomy_museum,
@@ -63,12 +62,22 @@ def museum(scene):
             d = V((cos(a), sin(a), 0))
             b.rod(p - d * 0.132, p - d * 0.132 + Z * 2.291, 0.033, graphite, n=6)
             b.ball(ring(a + 0.032, 0.223) - Z * 0.084, (0.089, 0.089, 0.028), point, n=9)
+        if i % 4 == 2:
+            q0 = ring(a + 0.006, 0.337) - Z * 0.025
+            q1 = ring(c - 0.006, 0.337) - Z * 0.031
+            b.rod(q0, q1, 0.027, graphite, n=6)
+            for f in (0.13, 0.81):
+                base = q0.lerp(q1, f)
+                b.rod(base, base - Z * 0.034, 0.019, steel, n=8)
+        if i % 7 == 0:
+            for k in range(4):
+                p0 = ring(a + k * 0.008 + 0.012, 0.566) - Z * 0.031
+                p1 = ring(a + k * 0.008 + 0.012, 0.601) - Z * 0.031
+                b.rod(p0, p1, 0.016, graphite, n=6)
         if i % 4 == 1:
             b.rod(ring(a, 0.812), ring(c, 0.812), 0.035, strip, n=5)
     for z in (3.34, 6.77, 10.46, 12.913):
-        b.path(
-            arc((0, 0, z), X * 14.056, Y * 14.056, radians(105), radians(300), 44), 0.089, steel, n=6
-        )
+        b.path(arc((0, 0, z), X * 14.056, Y * 14.056, radians(105), radians(300), 44), 0.089, steel, n=6)
     for i in range(27):
         a = radians(106.81 + i * 7.136)
         d = V((cos(a), sin(a), 0))
@@ -103,27 +112,58 @@ def museum(scene):
 
 
 def _distant(b, p, heading, seed=325):
-    """Blue haze and roof beacons on the next bend, several kilometres behind the boat."""
-    rng = Random(seed)
-    blue = mat_emissive("264365", 0.267, "1B2A44", 0.912, "Haze · silhouette")
-    panes = [
-        mat_skyscraper_facade("20385A", c, "647D94", 0.349, 0.275, 0.125, "Haze · " + c)
-        for c in ("8EB2CE", "CFAC79", "B8B9AF")
-    ]
-    from blender.core.craft import frame
+    """The next bend recedes in silhouettes, haze, dim facade strips and air gaps."""
+    from blender.assets.curtain import glass
 
+    rng = Random(seed)
     r = frame(heading)
+    slate = glass("Distant · humid sky on zinc", "3C4B61", "596F87", 0.256, 0.49)
+    muted = glass("Distant · blue grey reflection", "384B64", "537190", 0.334, 0.373)
+    brick = glass("Distant · masonry under blue haze", "4B4D5B", "678196", 0.334, 0.465)
+    smoke = glass("Distant · shaded parapets", "3C4A5B", "637B94", 0.249, 0.593)
+    lights = [lit(c, p) for c, p in (("8BABB9", 0.21), ("B3A38D", 0.186), ("89A9C3", 0.261))]
     for row in range(3):
-        for j in range(-17, 18):
-            w = rng.uniform(24, 43)
-            h = rng.uniform(21, 92) * (1 + 0.27 * row)
-            p0 = V(p) + r @ V((j * 51 + rng.uniform(-4, 4), row * 55 + rng.uniform(-4, 4), 0))
-            b.box(p0 + Z * h * 0.5, (w, 38, h), rng.choice(panes), r)
-            b.box(p0 + Z * (h + 2.89), (w * 0.577, 24, 5.78), blue, r)
-            if j % 2:
-                b.ball(p0 + Z * (h + 6.15), 0.63, lit("ED5740", 1.131), 6)
-    b.box(V(p) + r @ V((0, 82, 1.016)), (1848, 224, 2.076), blue, r)
-    b.box(V(p) - r @ Y * 30 + Z * 2, (1812, 1, 0.781), lit("FFBC80", 0.676), r)
+        for j in range(-19, 20):
+            if j % 7 == -row or (j + row * 2) % 5 == 2:
+                continue
+            w = rng.uniform(21, 48)
+            h = rng.uniform(26, 91) * (1 + 0.129 * row)
+            d = rng.uniform(17, 33)
+            p0 = V(p) + r @ V((j * 47 + rng.uniform(-12, 12), row * 43 + rng.uniform(-9, 18), 0))
+            mat = rng.choice((slate, muted, brick))
+            if j % 4 == 0:
+                b.box(p0 + Z * h * 0.389, (w, d, h * 0.778), mat, r)
+                b.box(p0 + Z * h * 0.881, (w * 0.623, d * 0.859, h * 0.222), mat, r)
+            elif j % 4 == 1:
+                b.box(p0 + Z * h * 0.5, (w * 0.88, d * 0.774, h), mat, r)
+                b.box(p0 + r @ V((0, -0.087 * d, h + 1.38)), (w * 0.924, d * 0.241, 2.751), smoke, r)
+            else:
+                b.box(p0 + Z * h * 0.5, (w, d, h), mat, r)
+            b.box(p0 + Z * (h + 0.621), (w * 0.64, d * 0.69, 1.37), smoke, r)
+            b.box(
+                p0 + r @ V((w * 0.102, -d * 0.112, h + 2.237)), (w * 0.239, d * 0.394, 3.137), slate, r
+            )
+            if j % 4 == 0:
+                b.ball(p0 + Z * (h + 3.923), 0.337, lit("AC6966", 0.872), 7, 4)
+            for t in (0, 1):
+                yaw = r @ frame(pi * t / 2)
+                dx, dy = (w, d) if t == 0 else (d, w)
+                for k in range(int(h / 4.9)):
+                    if k % 4 in (0, 3) and (j + k) % 5 != 0:
+                        continue
+                    l = dx * rng.uniform(0.20, 0.63)
+                    a = p0 + yaw @ V((rng.uniform(-0.37, 0.27) * (dx - l), -dy * 0.501, 2.86 + 4.9 * k))
+                    b.box(a, (l, 0.103, rng.uniform(0.283, 0.814)), rng.choice(lights), yaw)
+    b.box(V(p) + r @ V((0, 68, -0.185)), (1851, 196, 1.79), slate, r)
+    for side in (-1, 1):
+        for j in range(37):
+            x = side * (23.8 + j * 24.0)
+            b.box(
+                V(p) + r @ V((x, -30.117, 1.023)),
+                (rng.uniform(3.48, 8.1), 0.197, 0.102),
+                lights[j % 3],
+                r,
+            )
 
 
 def climb(scene):
@@ -156,7 +196,9 @@ def bend(scene):
     schedule(boat, "location", [(1, (-41, 156, 0)), (120, (29, 185.59, 0))], linear=True)
     for i, (x, y, angle) in enumerate(((-71, 353, 2.03), (27, 512, -0.84), (-105, 73, 1.32))):
         q = V((x, y, 0))
-        other = passenger_boat("Huangpu · service launch " + str(i), q, angle, 0.42 + i * 0.105)
+        other = passenger_boat(
+            "Huangpu · service launch " + str(i), q, angle, 0.42 + i * 0.105, role="launch"
+        )
         dest = q + V((cos(angle), sin(angle), 0)) * (28 + 2.12 * i)
         schedule(other, "location", [(1, q), (120, dest)], linear=True)
     cam, look = create_cinema_camera(

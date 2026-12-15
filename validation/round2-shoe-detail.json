@@ -1,0 +1,12 @@
+{
+  "reference_revision": "c8bad709053f6609acd8743292f70c2c8ff1306a",
+  "shot": 18,
+  "frame": 110,
+  "fraction": 0.92,
+  "engine": "Cycles CPU",
+  "width": 960,
+  "height": 540,
+  "samples_cap": 9,
+  "baseline": "ef3d486a76d09ca806f44d67d07eea04b2121ba906fca8ccb898a0e45ed245b9",
+  "revision": "dae0c4fd5eaa1a3266d31ce3fdd8db99b56e145f8ee644819359ee1671b4cac6"
+}

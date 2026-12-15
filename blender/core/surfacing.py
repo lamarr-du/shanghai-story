@@ -74,8 +74,8 @@ class Surface:
 
     def bump(self, fac, dist, strength=0.4, prior=None, invert=False, x=-70, y=-450):
         n = self.node("Bump", x, y)
-        n.inputs["Strength"].default_value = strength
-        n.inputs["Distance"].default_value = dist
+        self.wire(strength, n.inputs["Strength"])
+        self.wire(dist, n.inputs["Distance"])
         n.invert = invert
         self.wire(fac, n.inputs["Height"])
         if prior:

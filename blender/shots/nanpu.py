@@ -66,6 +66,7 @@ def _build(lane, other, name, width):
     white = lit("ECDFCB", 0.571)
     amber = lit("FFBF6E", 1.36)
     dark = paint("263A4D", 0.43, 0.381)
+    repair = surface("Nanpu · weathered seam sealer", "303741", "street", 0.571, scale=0.872)
     # Paired rails have separate kerbs and a thin horizontal luminous reveal.
     for i, (p, normal) in enumerate(zip(lane.p, lane.sides)):
         if i:
@@ -91,6 +92,15 @@ def _build(lane, other, name, width):
                     white,
                     n=5,
                 )
+        if i % 11 == 3 and i > 0:
+            # Flush expansion seal across the carriageway, no change to road or car trajectory.
+            t = p + Z * 0.0118
+            n = normal * (width - 0.31)
+            b.rod(t - n, t + n, 0.038, repair, n=6)
+            b.rod(t - n + Z * 0.0034, t + n + Z * 0.0034, 0.014, dark, n=5)
+            for k in (-1, 1):
+                start = p + k * normal * (width - 0.154) + Z * 0.492
+                b.rod(start, start + Z * 0.41, 0.068, dark, n=6)
         if i % 13 == 0:
             # Do not plant a column in a lower lane. On a shared crossing we
             # shift the support onto the free shoulder or omit that pair.

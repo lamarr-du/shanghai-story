@@ -8,7 +8,7 @@ from blender.core.surfacing import surface, masonry
 from blender.core.materials import mat_water, mat_cotton
 from blender.core.lighting import setup_act_lighting, add_light
 from blender.core.camera import create_cinema_camera
-from blender.assets.garden import plant, tree, coppice
+from blender.assets.garden import plant, tree, coppice, willow
 from blender.assets.streets import rowhouses, lancet, street_lamp
 from blender.assets.bike_rider import build_commuter_figure
 
@@ -97,6 +97,35 @@ def sampan(name, rowing=False):
         b.path(hoop(y), 0.013 if i % 4 else 0.028, rail if i % 4 else dark)
     for y in (-2.15, 1.49):
         b.rod((-1.1, y, 1.49), (1.1, y, 1.49), 0.069, dark, n=9)
+    # Board strakes are slightly overlapping; the gunwale cap has separate edge wear.
+    raw = surface("Canal boat · rubbed wet pay", "76583B", "wood", 0.43, scale=1.19)
+    wet = surface("Canal boat · boot top stripe", "373531", "wood", 0.364, scale=1.25)
+    woven = surface("Canal boat · split bamboo ribs", "9F7749", "wood", 0.67, scale=1.19)
+    for sign in (-1, 1):
+        side = 0 if sign == -1 else -1
+        for z0, m, rr in (
+            (0.029, rail, 0.022),
+            (0.152, raw, 0.013),
+            (0.282, wet, 0.011),
+            (0.397, wet, 0.012),
+        ):
+            b.path([V(row[side]) + V((sign * 0.002, 0, -z0)) for row in rows], rr, m, n=7)
+        for k in range(22):
+            y = -3.71 + 0.325 * k
+            t = y / 3.77
+            pp = hull(t, sign) + V((-0.025 * sign, 0, -0.103))
+            b.rod(pp, pp + X * 0.017 * sign, 0.0098, "867A61", n=7)
+        for i in range(12):
+            yy = -2.206 + 0.308 * i
+            rail0 = hoop(yy)
+            b.path([V(pt) + Z * 0.014 for pt in rail0], 0.009, woven, n=5)
+    for y in (-3.69, 3.521):
+        b.path(arc((0, y, 0.651), X * 0.121, Z * 0.172, 0, pi, n=14), 0.027, raw, n=6)
+    for j in range(7):
+        x = -0.71 + 0.242 * j
+        b.box((x, -2.437, 0.452), (0.219, 0.715, 0.056), woven)
+    b.box((0, -2.5, 0.512), (1.379, 0.48, 0.092), raw)
+    b.box((0, 1.738, 0.721), (0.908, 0.416, 0.103), rail)
     b.build()
     if rowing:
         actor = build_commuter_figure(
@@ -238,9 +267,7 @@ def fahua(b, at):
     z = 1.48 + 6 * 4.78 + 6.23
     b.rod(pt(0, 0, z - 0.42), pt(0, 0, 40.83), 0.26, timber, 0.043, 12)
     for i in range(10):
-        b.ball(
-            pt(0, 0, z + 0.16 + i * 0.346), (0.64 - 0.046 * i, 0.64 - 0.046 * i, 0.105), "A16B39", 14
-        )
+        b.ball(pt(0, 0, z + 0.16 + i * 0.346), (0.64 - 0.046 * i, 0.64 - 0.046 * i, 0.105), "A16B39", 14)
 
 
 def pagoda(scene):
@@ -414,8 +441,8 @@ def bridge(scene):
         coppice(
             b,
             (-100 + j * 6.03, 93 + rng.uniform(0, 8), 0),
-            rng.uniform(12, 23),
-            rng.uniform(4, 8),
+            rng.uniform(14, 25.4),
+            rng.uniform(4.18, 7.82),
             j,
             count=7,
         )
@@ -433,7 +460,10 @@ def bridge(scene):
             (23, 84),
         )
     ):
-        tree((x, y, 1.42), 9 + i * 0.19, 4.35, 472 + i)
+        if i in (2, 3, 4, 7):
+            willow((x, y, 1.42), 8.91 + i * 0.171, 3.23, 647 + i)
+        else:
+            tree((x, y, 1.42), 9 + i * 0.19, 4.35, 472 + i)
     tree((-24, -1, 0), 9.3, 4.1, 906)
     for i, (x, y, c) in enumerate(
         (

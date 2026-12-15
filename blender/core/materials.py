@@ -153,67 +153,27 @@ def mat_rubber(color_hex: str = "#1A1E24", name: str = "Mat_Rubber") -> bpy.type
 
 
 def mat_leather(color_hex: str = "#4E342A", name: str = "Mat_Leather") -> bpy.types.Material:
-    """Warm saddle/grip leather with subtle Voronoi pebble grain."""
-    if name in bpy.data.materials:
-        return bpy.data.materials[name]
-    mat, nt, bsdf = _new_mat(name)
-    _set_input(bsdf, "Base Color", hex_to_linear(color_hex))
-    _set_input(bsdf, "Roughness", 0.48)
-    _set_input(bsdf, ("Sheen Weight", "Sheen"), 0.12)
+    from .fibres import leather
 
-    tc = nt.nodes.new("ShaderNodeTexCoord")
-    vor = nt.nodes.new("ShaderNodeTexVoronoi")
-    vor.inputs["Scale"].default_value = 110.0
-    bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.09
-    bump.inputs["Distance"].default_value = 0.0015
-    nt.links.new(tc.outputs["Object"], vor.inputs["Vector"])
-    nt.links.new(vor.outputs["Distance"], bump.inputs["Height"])
-    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
-    return mat
+    return bpy.data.materials.get(name) or leather(color_hex, name)
 
 
 def mat_cotton(
     color_hex: str = "#B2B7B2", name: str = "Mat_Cotton_Grey", sheen: float = 0.55
 ) -> bpy.types.Material:
-    """Stylized pure cotton fabric: clean albedo, high roughness, velvet sheen rim, woven bump."""
+    from .fibres import fabric
+
     if name in bpy.data.materials:
         return bpy.data.materials[name]
-    mat, nt, bsdf = _new_mat(name)
-    base = hex_to_linear(color_hex)
-    darker = (base[0] * 0.86, base[1] * 0.86, base[2] * 0.88, 1.0)
-
-    tc = nt.nodes.new("ShaderNodeTexCoord")
-    # Soft macro fold modulation (restrained, painterly)
-    noise = nt.nodes.new("ShaderNodeTexNoise")
-    noise.inputs["Scale"].default_value = 8.0
-    noise.inputs["Detail"].default_value = 3.0
-    ramp = nt.nodes.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].position = 0.25
-    ramp.color_ramp.elements[0].color = darker
-    ramp.color_ramp.elements[1].position = 0.78
-    ramp.color_ramp.elements[1].color = base
-    nt.links.new(tc.outputs["Object"], noise.inputs["Vector"])
-    nt.links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
-    nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
-
-    # Fine weave bump
-    weave = nt.nodes.new("ShaderNodeTexWave")
-    weave.wave_type = "BANDS"
-    weave.inputs["Scale"].default_value = 65.0
-    weave.inputs["Distortion"].default_value = 1.2
-    bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.06
-    bump.inputs["Distance"].default_value = 0.002
-    nt.links.new(tc.outputs["Object"], weave.inputs["Vector"])
-    nt.links.new(weave.outputs["Fac"], bump.inputs["Height"])
-    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
-
-    _set_input(bsdf, "Roughness", 0.86)
-    _set_input(bsdf, ("Sheen Weight", "Sheen"), sheen)
-    _set_input(bsdf, "Sheen Roughness", 0.52)
-    _set_input(bsdf, "Specular IOR Level", 0.22)
-    return mat
+    broad = any(w in name.lower() for w in ("wool", "grey cuff", "bell ·", "jacket"))
+    return fabric(
+        color_hex,
+        name,
+        sheen,
+        pitch=0.00243 if "Zhangyuan" in name else (0.00312 if broad else 0.00221),
+        rough=0.76 if broad else 0.687,
+        wool=broad,
+    )
 
 
 def mat_silk_vermilion(
@@ -233,15 +193,9 @@ def mat_silk_vermilion(
 
 
 def mat_skin_stylized(color_hex: str = "#C99A7A", name: str = "Mat_SkinStylized") -> bpy.types.Material:
-    """Clean, warm stylized matte skin with gentle subsurface scattering (non-uncanny)."""
-    if name in bpy.data.materials:
-        return bpy.data.materials[name]
-    mat, nt, bsdf = _new_mat(name)
-    _set_input(bsdf, "Base Color", hex_to_linear(color_hex))
-    _set_input(bsdf, "Roughness", 0.56)
-    _set_input(bsdf, ("Subsurface Weight", "Subsurface"), 0.18)
-    _set_input(bsdf, "Subsurface Scale", 0.015)
-    return mat
+    from .fibres import skin
+
+    return bpy.data.materials.get(name) or skin(color_hex, name)
 
 
 def mat_brick(

@@ -1,8 +1,7 @@
 """22–23 · The same boat, light and river clock on both sides of the 88 s cut."""
 
 from math import sin, cos, pi
-from random import Random
-from blender.core.craft import Batch, X, Y, Z, V, frame, arc, aim, paint, lit, locate, pivot
+from blender.core.craft import Batch, Y, V, frame, aim, paint, locate
 from blender.core.scene import damped_step
 from blender.core.surfacing import surface
 from blender.core.camera import create_cinema_camera, create_aim_and_focus_rig
@@ -10,83 +9,7 @@ from blender.core.lighting import add_light, setup_act_lighting
 from blender.assets.landmarks import build_ferry_deck, build_lujiazui_skyline, build_huangpu_river
 from blender.assets.bike_rider import build_commuter_bike, build_commuter_figure
 from blender.assets.people import grip, foot, drivetrain
-
-
-def passenger_boat(name, at, heading=0, scale=1):
-    """Pointed bow along +X. Broken wavelets stay attached to the transom."""
-    root = pivot(name, at=at, yaw=heading)
-    root.scale = (scale,) * 3
-    b = Batch(name + " · launch", root)
-    rng = Random(1956)
-    hull = lit("244154", 0.159)
-    trim = lit("CCE5EB", 0.384)
-    line = lit("FFC489", 2.396)
-    blue = lit("7FB4DF", 1.625)
-    black = paint("21344B", 0.38, 0.184)
-    plan = [
-        (-14, -3.64),
-        (7, -3.67),
-        (11.65, -3.04),
-        (14, -1.93),
-        (15.66, 0),
-        (14, 1.93),
-        (11.65, 3.04),
-        (7, 3.67),
-        (-14, 3.64),
-    ]
-    b.rings(
-        [[(x * v, y * v, z) for x, y in plan] for z, v in ((-0.44, 0.751), (0.451, 0.923), (2.179, 1))],
-        hull,
-        soft=False,
-        cap=True,
-    )
-    b.path([(x, y, 2.135) for x, y in plan + [plan[0]]], 0.094, line, 6)
-    for j, z in enumerate((2.22, 4.814)):
-        w = 22.1 - 4.4 * j
-        d = 5.81 - 0.8 * j
-        b.box((0.842, 0, z + 1.21), (w, d, 2.42), trim)
-        b.box((0.842, 0, z + 2.45), (w + 1.96, d + 1.255, 0.254), trim)
-        for sign in (-1, 1):
-            b.box(
-                (0.842, sign * (0.5 * d + 0.596), z + 2.367),
-                (w + 1.96, 0.116, 0.139),
-                blue if j else line,
-            )
-            for k in range(int(w / 1.44)):
-                p = V((k * 1.429 - w * 0.5 + 1.733, sign * (0.5 * d + 0.041), z + 1.379))
-                b.box(p, (1.221, 0.12, 1.198), rng.choice([line, line, lit("FEE1AC", 3), black]))
-                b.box(p + 0.081 * Y * sign, (0.064, 0.074, 1.235), black)
-            for k in range(6):
-                x = -11.41 + 4.181 * k
-                b.path(arc((x, 3.664 * sign, 1.323), X * 0.431, Z * 0.431, n=12), 0.13, black, n=6)
-            for k in range(4):
-                b.box(
-                    (0.842 + sign * (w * 0.5 + 0.023), -0.36 * d + k * d * 0.24, z + 1.39),
-                    (0.11, d * 0.19, 1.198),
-                    line,
-                )
-    b.box((1.44, 0, 7.686), (4.11, 2.46, 0.71), black)
-    b.rod((4, 0, 7.26), (4, 0, 10.463), 0.113, trim, n=7)
-    b.ball((4, 0, 10.486), 0.244, lit("FF371C", 7), 10)
-    b.build()
-    foam = Batch(name + " · broken wake", root)
-    sea = [
-        lit(c, p) for c, p in (("689CA9", 0.37), ("A7D4E4", 0.581), ("8FB6D2", 0.31), ("BDDCD9", 0.61))
-    ]
-    for k in (-1, 1):
-        for i in range(950):
-            t = rng.random()
-            x = 12.7 - t * 104
-            y = (3.14 + t * 14.85 + rng.gauss(0, 0.281 + 1.634 * t)) * k
-            p = V((x, y, rng.uniform(0.026, 0.116)))
-            d = V((-rng.uniform(0.56, 2.07), 0.236 * k, 0.0087))
-            w = Y * rng.uniform(0.08, 0.521) * (1 - t * 0.415)
-            foam.poly(
-                [p - w, p + d * 0.753 - w * 0.37, p + d, p + w],
-                rng.choice(sea[:2] if t > 0.55 else sea),
-            )
-    foam.build(shadow=False)
-    return root
+from blender.assets.vessels import passenger_boat as passenger_boat
 
 
 def _boat(scene, wide):
@@ -95,7 +18,7 @@ def _boat(scene, wide):
     # Water phase is continuous through the cut, including the world-space skyline.
     build_huangpu_river((0, 226, 0), 2020, 1024, (1 - start, 300 - start), 1.148, 0.196)
     build_lujiazui_skyline((-14, 499, 0))
-    passing = passenger_boat("PassingFerry", (-134, 243, 0), 0.042, 0.976)
+    passing = passenger_boat("PassingFerry", (-134, 243, 0), 0.042, 0.976, phase=start)
     ferr = build_ferry_deck("Ferry_Root", (0, 0, 1.35))["root"]
     b = Batch("Ferry · brass sleeves, cleats and inspection plates", ferr)
     brass = surface("Ferry · salt brass", "AC804C", "steel", 0.38, 0.622)
@@ -228,9 +151,7 @@ def shoulders(scene):
     )
     for o in (cam, look, dof):
         o.parent = ferr
-    locate(
-        cam, (1, (0.144, -0.364, 1.407)), (82, (0.144, -0.286, 1.441)), (150, (0.131, -0.026, 1.415))
-    )
+    locate(cam, (1, (0.144, -0.364, 1.407)), (82, (0.144, -0.286, 1.441)), (150, (0.131, -0.026, 1.415)))
     locate(dof, (1, (-0.069, 1.023, 1.354)), (77, (-0.079, 1.023, 1.56)), (150, (-0.405, 1.192, 1.252)))
     return cam
 

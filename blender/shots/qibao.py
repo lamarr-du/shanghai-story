@@ -98,6 +98,15 @@ def shadow(scene):
         [0.0098 - 0.000465 * i for i in range(17)],
         sepia,
     )
+    # Preserve the flat shadow-play grammar, but let the lacquered frame show its assembly.
+    strand = surface("Stage · lacquer rubbed at corners", "946036", "wood", 0.614, scale=2.1)
+    for sign in (-1, 1):
+        x = sign * 0.648
+        for z in (1.011, 1.233, 1.466, 1.614):
+            b.path(arc((x, -0.046, z), X * 0.0119, Z * 0.0124, n=17), 0.00157, strand, n=6)
+            b.rod(
+                (x - 0.0041, -0.048, z - 0.00183), (x + 0.0045, -0.048, z + 0.00174), 0.00111, sepia, n=5
+            )
     b.build()
     aim(
         add_light(

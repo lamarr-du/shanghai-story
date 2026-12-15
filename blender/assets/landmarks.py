@@ -20,7 +20,6 @@ from blender.core.materials import (
     mat_emissive,
     mat_matte,
     mat_painted_metal,
-    mat_skyscraper_facade,
     mat_water,
     mat_wood,
 )
@@ -102,146 +101,13 @@ def build_huangpu_river(
 
 from .puxi import build_bund_waterfront as build_bund_waterfront
 
-from .pudong import (
-    ShanghaiTower as _build_shanghai_tower,
-    SWFC as _build_swfc,
-    pearl_lattice,
-    city,
-    district,
+from .pudong import city, district
+from .curtain import (
+    shanghai_tower as _build_shanghai_tower,
+    swfc as _build_swfc,
+    pearl as _build_oriental_pearl,
+    jin_mao as _build_jin_mao,
 )
-
-
-def _build_jin_mao(
-    parent: bpy.types.Object,
-    location: Sequence[float],
-    height: float = 205.0,
-    base_w: float = 30.0,
-    col: bpy.types.Collection | None = None,
-) -> bpy.types.Object:
-    """Jin Mao Tower: 11-tier telescoping Art Deco pagoda with warm golden tier ribs."""
-    col = col or ensure_collection("Lujiazui")
-    bm = bmesh.new()
-    bm_gold = bmesh.new()
-
-    z = 0.0
-    n_tiers = 11
-    for i in range(n_tiers):
-        frac = i / n_tiers
-        th = (height * 0.734) * (0.145 - 0.0085 * i)
-        w = base_w * ((1.0 - frac * 0.62) ** 0.85)
-        # Stepped cross-shaped pagoda block (central square + narrower wings)
-        _add_box(bm, (0, 0, z + th * 0.5), (w, w, th))
-        _add_box(bm, (0, 0, z + th * 0.5), (w * 1.12, w * 0.62, th))
-        _add_box(bm, (0, 0, z + th * 0.5), (w * 0.62, w * 1.12, th))
-        # Warm golden cornice ring at each setback
-        _add_box(bm_gold, (0, 0, z + th), (w * 1.15, w * 1.15, 0.9))
-        z += th
-
-    # Stepped golden crown + spire
-    for cw, ch in ((base_w * 0.28, 7.0), (base_w * 0.18, 6.0), (base_w * 0.10, 5.0)):
-        _add_box(bm_gold, (0, 0, z + ch * 0.5), (cw, cw, ch))
-        z += ch
-    _add_cyl(bm_gold, (0, 0, z + 11.0), 0.7, 0.2, 22.0, segs=12)
-
-    m_body = mat_skyscraper_facade(
-        glass_hex="#2A2B3D",
-        glow_hex="#F4C77D",
-        cool_glow_hex="#FFE2A8",
-        glow_strength=1.089,
-        lit_ratio=0.38,
-        floor_scale=0.137,
-        name="Mat_JinMaoBody",
-    )
-    m_gold = mat_emissive("#FFCC78", strength=2.67, name="Mat_JinMaoGold")
-
-    obj = _mesh_from_bm("JinMaoTower", bm, m_body, col, parent=parent)
-    obj.location = Vector(location)
-    _mesh_from_bm("JinMaoTower_Gold", bm_gold, m_gold, col, parent=obj)
-    return obj
-
-
-def _build_oriental_pearl(
-    parent: bpy.types.Object,
-    location: Sequence[float],
-    height: float = 230.0,
-    col: bpy.types.Collection | None = None,
-) -> bpy.types.Object:
-    """Oriental Pearl Tower: tripod legs, three columns, magenta-rose spheres, and spire."""
-    col = col or ensure_collection("Lujiazui")
-    s = height / 230.0
-
-    bm_struct = bmesh.new()
-    bm_sphere = bmesh.new()
-    bm_glow = bmesh.new()
-
-    # Three central vertical columns
-    for i in range(3):
-        a = math.radians(i * 120.0 + 30.0)
-        cx, cy = 5.8 * s * math.cos(a), 5.8 * s * math.sin(a)
-        _add_cyl(bm_struct, (cx, cy, 80.0 * s), 2.3 * s, 1.9 * s, 160.0 * s, segs=14)
-        # Inclined tripod buttress legs
-        p0 = Vector((26.0 * s * math.cos(a), 26.0 * s * math.sin(a), 0.0))
-        p1 = Vector((cx, cy, 48.0 * s))
-        mid = (p0 + p1) * 0.5
-        seg = p1 - p0
-        mat_leg = Matrix.Translation(mid) @ seg.to_track_quat("Z", "Y").to_matrix().to_4x4()
-        bmesh.ops.create_cone(
-            bm_struct,
-            cap_ends=True,
-            segments=14,
-            radius1=2.6 * s,
-            radius2=2.0 * s,
-            depth=seg.length,
-            matrix=mat_leg,
-        )
-
-    # Lower sphere (Z=48m, R=18m), Upper sphere (Z=146m, R=14.5m), Space module (Z=182m, R=5.6m)
-    for sz, sr in ((48.0 * s, 18.0 * s), (146.0 * s, 14.5 * s), (182.0 * s, 5.6 * s)):
-        bmesh.ops.create_uvsphere(
-            bm_sphere, u_segments=36, v_segments=20, radius=sr, matrix=Matrix.Translation((0, 0, sz))
-        )
-        # Equatorial warm light rings
-        for dz in (-sr * 0.28, 0.0, sr * 0.28):
-            rr = math.sqrt(max(1.0, sr * sr - dz * dz)) + 0.35 * s
-            _add_cyl(bm_glow, (0, 0, sz + dz), rr, rr, 1.2 * s, segs=36)
-
-    # Five smaller middle pods along columns
-    for mz in (84.0 * s, 102.0 * s, 120.0 * s):
-        for i in range(3):
-            a = math.radians(i * 120.0 + 30.0)
-            bmesh.ops.create_uvsphere(
-                bm_sphere,
-                u_segments=16,
-                v_segments=10,
-                radius=3.4 * s,
-                matrix=Matrix.Translation((6.0 * s * math.cos(a), 6.0 * s * math.sin(a), mz)),
-            )
-
-    # Upper antenna spire + beacon
-    _add_cyl(bm_struct, (0, 0, 206.0 * s), 2.4 * s, 0.5 * s, 46.0 * s, segs=16)
-    bmesh.ops.create_uvsphere(
-        bm_glow,
-        u_segments=14,
-        v_segments=10,
-        radius=1.8 * s,
-        matrix=Matrix.Translation((0, 0, 229.0 * s)),
-    )
-
-    m_struct = mat_painted_metal("#34445B", roughness=0.35, metallic=0.65, name="Mat_PearlStruct")
-    m_rose = mat_emissive(
-        "#C7476B", strength=1.66, base_hex="#A93A5C", roughness=0.28, name="Mat_PearlRose"
-    )
-    m_ring = mat_emissive("#FFE1B0", strength=3.94, name="Mat_PearlLightRing")
-
-    root = bpy.data.objects.new("OrientalPearl_Root", None)
-    link_obj(root, col)
-    root.parent = parent
-    root.location = Vector(location)
-    _mesh_from_bm("OrientalPearl_Struct", bm_struct, m_struct, col, parent=root, smooth=True)
-    _mesh_from_bm("OrientalPearl_Spheres", bm_sphere, m_rose, col, parent=root, smooth=True)
-    _mesh_from_bm("OrientalPearl_Rings", bm_glow, m_ring, col, parent=root, smooth=True)
-    pearl_lattice(root, height)
-    return root
 
 
 def build_lujiazui_skyline(
@@ -364,59 +230,10 @@ def build_distant_ferry(
     scale: float = 1.0,
     col: bpy.types.Collection | None = None,
 ) -> bpy.types.Object:
-    """Build a 3D passing Huangpu River ferry boat with lit cabin windows and V-wake."""
-    col = col or ensure_collection("Environment")
-    root = bpy.data.objects.new(name, None)
-    link_obj(root, col)
-    root.location = Vector(location)
-    root.rotation_euler = (0.0, 0.0, math.radians(rotation_z_deg))
-    root.scale = (scale, scale, scale)
+    """Keep the old builder signature, now using the same faired commercial boat."""
+    from .vessels import passenger_boat
 
-    m_hull = mat_painted_metal("#111F30", roughness=0.42, metallic=0.5, name="Mat_BoatHull")
-    m_cabin = mat_matte("#D8DDE0", roughness=0.55, name="Mat_BoatCabin")
-    m_win = mat_emissive("#FFD288", strength=8.0, name="Mat_BoatWindow")
-    m_nav = mat_emissive("#FF5E54", strength=10.0, name="Mat_BoatNavLight")
-    m_wake = mat_emissive(
-        "#8AAEC4", strength=0.65, base_hex="#C2DCEB", roughness=0.4, name="Mat_BoatWake"
-    )
-
-    # Hull (+X is boat bow direction)
-    bm_h = bmesh.new()
-    _add_box(bm_h, (0, 0, 1.1), (22.0, 7.2, 2.2))
-    _mesh_from_bm(f"{name}_Hull", bm_h, m_hull, col, parent=root)
-
-    # Two-tier white cabin
-    bm_c = bmesh.new()
-    _add_box(bm_c, (-0.5, 0, 3.6), (16.5, 6.2, 2.8))
-    _add_box(bm_c, (0.5, 0, 5.7), (10.5, 5.0, 1.8))
-    _mesh_from_bm(f"{name}_Cabin", bm_c, m_cabin, col, parent=root)
-
-    # Warm lit cabin windows along both decks
-    bm_w = bmesh.new()
-    for ix in range(-6, 6):
-        _add_box(bm_w, (ix * 1.25, 0, 3.8), (0.85, 6.32, 1.15))
-    for ix in range(-3, 4):
-        _add_box(bm_w, (ix * 1.25 + 0.5, 0, 5.7), (0.8, 5.12, 0.9))
-    _mesh_from_bm(f"{name}_Windows", bm_w, m_win, col, parent=root)
-
-    # Mast navigation light
-    bm_n = bmesh.new()
-    bmesh.ops.create_icosphere(
-        bm_n, subdivisions=2, radius=0.35, matrix=Matrix.Translation((2.5, 0, 7.8))
-    )
-    _mesh_from_bm(f"{name}_NavLight", bm_n, m_nav, col, parent=root)
-
-    # Subtle trailing V-wake strips on river surface
-    bm_wk = bmesh.new()
-    for sgn in (-1.0, 1.0):
-        for k in range(14):
-            dist = 12.0 + k * 4.5
-            spread = 2.6 + k * 1.35
-            w_strip = 0.75 + k * 0.16
-            _add_box(bm_wk, (-dist, sgn * spread, 0.08), (3.8, w_strip, 0.05))
-    _mesh_from_bm(f"{name}_Wake", bm_wk, m_wake, col, parent=root)
-
-    return root
+    return passenger_boat(name, location, math.radians(rotation_z_deg), scale, col=col)
 
 
 def build_nanpu_spiral(
