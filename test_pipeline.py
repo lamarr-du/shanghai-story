@@ -39,7 +39,7 @@ class StoryTests(TestCase):
             # Both text runs stay clear of the frame edge and the middle gutter.
             for band in (screen[:54, :10], screen[:54, 276:310], screen[:54, -10:]):
                 self.assertTrue(np.all(band == (34, 26, 19)))
-        self.assertEqual(sum(b - a + 1 for _, _, a, b in reel_intervals()), 231)
+        self.assertEqual(sum(b - a + 1 for _, _, a, b in reel_intervals()), 246)
 
     def test_stale_or_missing_frames(self):
         with TemporaryDirectory() as td:

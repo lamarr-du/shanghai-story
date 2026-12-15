@@ -1,0 +1,126 @@
+{
+  "shots": {
+    "1": {
+      "frames": 90,
+      "sha256_camera_and_focus": "6ce1a365675d1db31582a1ec85d14087af250c6c7e3b5d48f818af15c4071e2f"
+    },
+    "2": {
+      "frames": 150,
+      "sha256_camera_and_focus": "ccba9382427f6c46b8d01002b7aeb8803651366ee808af609337bdd86c7b8c13"
+    },
+    "3": {
+      "frames": 90,
+      "sha256_camera_and_focus": "c588d72dafa5934f8e8b64f9ecb05bbbdc7f6cb57f18613cb75e22f3d676a71f"
+    },
+    "4": {
+      "frames": 150,
+      "sha256_camera_and_focus": "5274e4671f7715bfa4b9000c907f9986d47a89296baa80521d412026d915c466"
+    },
+    "5": {
+      "frames": 120,
+      "sha256_camera_and_focus": "df8db3f69ec9c628c00716f59fcd2fd9badac4a037f044b8508a982f7b8eb4a1"
+    },
+    "6": {
+      "frames": 120,
+      "sha256_camera_and_focus": "69d5b5f2d6370a7c4288b52e4061c1bcd517e02ab629d7d436172d13bbb15a0a"
+    },
+    "7": {
+      "frames": 150,
+      "sha256_camera_and_focus": "2d139eddaff58f392b17920bf3062ea5c6b7f0667be881513f51ff94dc070240"
+    },
+    "8": {
+      "frames": 120,
+      "sha256_camera_and_focus": "305a4072fcc2ed65a5bfba19a73f98ed41a8c3f0b868e6a13fc286f47dc42b20"
+    },
+    "9": {
+      "frames": 120,
+      "sha256_camera_and_focus": "1ba6149e10f322a19dfa45dd64e6fb94a8e8af7ea35eb1e57f889d16154562c2"
+    },
+    "10": {
+      "frames": 90,
+      "sha256_camera_and_focus": "daf14f616b969f32d49cc98d64b318c4ef5309bd37f3c24f0c481e1e024f8db6"
+    },
+    "11": {
+      "frames": 90,
+      "sha256_camera_and_focus": "1994128bd6e12ec7b3a6e1e73299ad27f674a5147156db4537db56a47d41d3b0"
+    },
+    "12": {
+      "frames": 150,
+      "sha256_camera_and_focus": "aaaf8c2541492039a6ab2467d89ad535f284a1a8154b16eab2d5e1805f5d45c7"
+    },
+    "13": {
+      "frames": 120,
+      "sha256_camera_and_focus": "d228b98526417fcfcee9b86b1edf2da9a5896590eef28adf879517db8b670d7f"
+    },
+    "14": {
+      "frames": 120,
+      "sha256_camera_and_focus": "83ca118108b8e3d46df7f4b2dcf24415e8dae0f6fddffc0f2b93094cb1383306"
+    },
+    "15": {
+      "frames": 120,
+      "sha256_camera_and_focus": "e36840f89dfd05908324fae93a84d68f20b6d30e830f0e3e0d784b140fc4f7f3"
+    },
+    "16": {
+      "frames": 90,
+      "sha256_camera_and_focus": "1cc9aaa674e9040aff7b34161f2cd46da9fed5db7b80842c4dbd95b440e3d827"
+    },
+    "17": {
+      "frames": 150,
+      "sha256_camera_and_focus": "a8a7e60f7bb7712f324fa4e37db6d896ea174ee029e80a9cd179654f7f48aac3"
+    },
+    "18": {
+      "frames": 120,
+      "sha256_camera_and_focus": "367b4240c1ddc7f5528f7bcf447287f41001c4decacf7e481a06b82155eb66ca"
+    },
+    "19": {
+      "frames": 120,
+      "sha256_camera_and_focus": "735cfb7f2e913ce311c74295f07821069c4271fa1add389e8ed203fc8c365d5f"
+    },
+    "20": {
+      "frames": 120,
+      "sha256_camera_and_focus": "889fde3fd1a7a2cf3f6a617f9c73032a890b0bfd6281807054dc3f5bf6e82398"
+    },
+    "21": {
+      "frames": 90,
+      "sha256_camera_and_focus": "e0bf83330d7c0baff84137c5b363027effa4cd414f809775c76fc34113f85701"
+    },
+    "22": {
+      "frames": 150,
+      "sha256_camera_and_focus": "e4a772e620ea04637a0050b53189a239a84000f32ac05d106c62d5592106cc2f"
+    },
+    "23": {
+      "frames": 150,
+      "sha256_camera_and_focus": "323a66f881e9759a45a1f4d196a6e7e5ce70d2c9917eb24714f0ec4936123861"
+    },
+    "24": {
+      "frames": 90,
+      "sha256_camera_and_focus": "99317b120a609bdd4f390439531501efc5d0429d74be3b975c81c279c27c11e1"
+    },
+    "25": {
+      "frames": 120,
+      "sha256_camera_and_focus": "63dc4595fdcae5f7309b726bfd96fa5b1d21f0646c5f2c6b4cc72692f2bd8bf9"
+    },
+    "26": {
+      "frames": 120,
+      "sha256_camera_and_focus": "ca5a4924591762f157df7a6ae7f28bf88654b9ab9dfb5ebfb2ec21caab77d93b"
+    },
+    "27": {
+      "frames": 120,
+      "sha256_camera_and_focus": "bb56a4dbc8c0ebd31435f4e0df7edddd0b20c183f32c9f2718c6161f0c047ee9"
+    },
+    "28": {
+      "frames": 120,
+      "sha256_camera_and_focus": "8788811368bd54d11aa5633805e04c5ec94769542c0f2c4ed817f5232131e910"
+    },
+    "29": {
+      "frames": 90,
+      "sha256_camera_and_focus": "dc3847bda42032497b73637eb581172c320e60be85307887af51acb96521824c"
+    },
+    "30": {
+      "frames": 150,
+      "sha256_camera_and_focus": "21d793dd1671acc40f20500165b1fc4a4183c67ea65b59808831a760b8153a48"
+    }
+  },
+  "frames": 3600,
+  "different_shots": []
+}

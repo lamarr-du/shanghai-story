@@ -1,0 +1,18 @@
+{
+  "shot17_f0076.png": {
+    "baseline": "3804036a355df882ac53c05243af3cf4d13447bfb8b8e8beb6996f99a05d7ed4",
+    "revision": "c8b6331903b63358005ea6691ea07a47bab2785a4cfa45ce97b9f69abca06490",
+    "width": 1920,
+    "height": 1080,
+    "samples_cap": 12,
+    "motion_blur_shutter": 0.5
+  },
+  "shot23_f0076.png": {
+    "baseline": "bca76f1469dd65205221e5c3628d540f0407eede4a9bf0d795b02f72655f0962",
+    "revision": "45466aaff9d318b0415272fd5b448513198fbe7cbaa690b6f25e553dd2bfe875",
+    "width": 1920,
+    "height": 1080,
+    "samples_cap": 12,
+    "motion_blur_shutter": 0.5
+  }
+}

@@ -15,6 +15,7 @@ TOP = (
     "剧本.md",
     "验收报告.md",
     "二轮精修.md",
+    "三轮精修.md",
     "requirements.txt",
     "bike.py",
     "city.py",
@@ -34,6 +35,7 @@ TOP = (
     "pack.py",
     "review.py",
     "check_story.py",
+    "check_cameras.py",
     "test_pipeline.py",
 )
 REPORTS = (
@@ -45,6 +47,14 @@ REPORTS = (
     "validation/round2-baseline.json",
     "validation/round2-hd.json",
     "validation/round2-shoe-detail.json",
+    "validation/round3-kinematics.json",
+    "validation/round3-camera-r2.json",
+    "validation/round3-camera-r3.json",
+    "validation/round3-images.json",
+    "validation/round3-baseline.json",
+    "validation/round3-hd.json",
+    "validation/round3-pilot.json",
+    "validation/round3-qa-timing.json",
     "validation/round2-qa-timing.json",
 )
 

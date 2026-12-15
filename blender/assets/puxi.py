@@ -10,7 +10,7 @@ from blender.core.craft import Batch, pivot, V, X, Y, Z, lit, paint, frame, arc,
 from blender.core.lighting import add_light
 from blender.core.materials import mat_emissive, hex_to_linear
 from blender.core.surfacing import Surface, masonry, surface
-from .streets import sash, city_block, street_lamp, lettering
+from .streets import sash, street_lamp, lettering
 from .garden import coppice
 
 
@@ -388,11 +388,25 @@ def _plaza(root, close, trim, granite, iron, rng):
             x = s * (11 + j * 12.2)
             y = -7.822 + 0.816 * sin(j * 0.226)
             b.box((x, y, 0.093), (3.112, 0.13, 0.022), "ACA28A")
-    for i in range(24):
-        city_block(
-            b, (-333 + i * 29, 47 + rng.random() * 17, 0), 7, rng.randrange(4, 11), 2876 + i, night=True
-        )
     b.build()
+    # Immediately behind the historic row, replace the previous 24 equal
+    # city-block placeholders with a separate built-up service quarter.
+    from .urban import neighbourhood
+
+    rear = Batch("Bund · mixed historic back courts", root)
+    x = -344.6
+    lots = []
+    for i in range(29):
+        w = rng.uniform(12.6, 33.8)
+        d = rng.uniform(14.2, 31.7)
+        x += w * 0.52
+        y = 49.6 + rng.uniform(-7.6, 12.8)
+        h = rng.choice((15.7, 18.9, 24.7, 32.4, 42.7)) * rng.uniform(0.84, 1.22)
+        if i % 9 != 4:
+            lots.append((x, y, w, d, h))
+        x += w * 0.55 + rng.uniform(4.6, 12.7)
+    neighbourhood(rear, lots, "puxi", depth=0, seed=86713)
+    rear.build()
 
 
 def build_bund_waterfront(location=(0, 0, 0), rotation_z_deg=0, scale=1, night_boost=1, col=None):
@@ -713,6 +727,53 @@ def build_bund_waterfront(location=(0, 0, 0), rotation_z_deg=0, scale=1, night_b
         for zh in (sh - 0.17, h - 2.18, h - 0.17):
             _band(b, cx, y, zh, width, trim, shade, detailed=zh > h - 2)
         _roof(b, body_x, y + d / 2, h + 0.34, width - 0.17, d, jamb, roof, rng)
+        if style in (0, 2, 4, 5, 6):
+            # Each secondary building has its own mechanical and roof bay.
+            # Existing HSBC, Customs and the dark Green Pyramidal crest are left intact.
+            axis = (-0.18 if i % 2 else 0.12) * width
+            ox, oy = body_x + axis, y + d * 0.57
+            applied = copper if style in (2, 5) else roof
+            if style in (0, 2, 6):
+                hh = 2.1 + 1.25 * (i % 4)
+                ww = width * (0.37 if i % 2 else 0.59)
+                p0 = V((ox, oy, h + 0.55))
+                section = [
+                    p0 + V((a, k, z))
+                    for a, k, z in (
+                        (-ww / 2, -d * 0.227, 0),
+                        (ww / 2, -d * 0.227, 0),
+                        (ww * 0.40, -d * 0.202, hh * 0.73),
+                        (ww * 0.28, -d * 0.184, hh),
+                        (-ww * 0.24, -d * 0.184, hh),
+                        (-ww * 0.42, -d * 0.19, hh * 0.64),
+                    )
+                ]
+                b.prism(section, Y * d * 0.37, applied)
+                for j in range(4):
+                    oo = ox + ww * (-0.28 + j * 0.17)
+                    b.box((oo, oy - d * 0.242, h + hh * 0.364), (1.21, 1.08, 1.316), shade)
+                    b.box(
+                        (oo, oy - d * 0.282, h + hh * 0.363),
+                        (0.891, 0.31, 0.996),
+                        warm[(i + j) % len(warm)]
+                        if not close and (i + j) % 5 == 2
+                        else dark[(i + j) % len(dark)],
+                    )
+            else:
+                for j in range(2):
+                    d0 = d * (0.22 + 0.04 * j)
+                    w0 = width * (0.35 - 0.05 * j)
+                    hpos = h + 0.561 + (1 - j) * 1.97
+                    b.box(
+                        (ox + (-1) ** i * width * 0.103 * j, oy + d * 0.117 * j, hpos),
+                        (w0, d0, 2.28 - 0.58 * j),
+                        jamb,
+                    )
+                    b.box(
+                        (ox + (-1) ** i * width * 0.103 * j, oy + d * 0.117 * j, hpos + 1.14 - 0.29 * j),
+                        (w0 + 1.19, d0 + 0.84, 0.330),
+                        applied,
+                    )
         if style == 1:
             # The HSBC block has a projecting six-order centre and recessed wings.
             for x in (cx - 14.9, cx - 8.94, cx - 2.98, cx + 2.98, cx + 8.94, cx + 14.9):
@@ -910,6 +971,8 @@ def west_bank(root, wide=True):
     """Layer real building volumes and quiet roof silhouettes behind the historic Bund."""
     from .pudong import district
     from .curtain import glass
+    from .garden import coppice
+    from blender.core.night import facade_spot
 
     b = Batch("Puxi · roof line and side-streets", root)
     rng = Random(1560)
@@ -919,20 +982,24 @@ def west_bank(root, wide=True):
     cold = lit("7F9DAA", 0.41)
     b.box((-64, 332, -1.84), (1270, 680, 3.653), slate)
     b.box((-64, -7.11, 0.057), (1270, 3.866, 0.089), painted)
-    hh = []
+    hh, shoulder = [], []
     for row in range(4 if wide else 2):
         y0 = 12 if row == 0 else 49 + row * 42
         for j in range(-17, 15):
             if row == 0 and -9 <= j <= 9:
                 continue
-            h = rng.uniform(12, 34) + row * rng.uniform(3, 13)
-            w = rng.uniform(21, 32)
-            d = rng.uniform(17, 31)
-            x = j * 37 + rng.uniform(-2.562, 2.164)
-            y = y0 + rng.uniform(-2, 5) + d / 2
+            h = rng.choice((13.5, 18.6, 22.9, 27.9, 36.1, 46.1)) + row * rng.uniform(2, 12)
+            h *= 1 + 0.43 * sin(j * 0.647 + row * 0.991) ** 4
+            w = rng.uniform(12.9, 33.4)
+            d = rng.uniform(15.6, 36.1)
+            x = j * 37 + 7.11 * sin(j * 0.684 + row * 2.5) + rng.uniform(-1.9, 2.2)
+            y = y0 + rng.uniform(-7, 7) + d / 2
+            if (j + row * 6) % 19 == 5:
+                h *= 1.66
+                w *= 0.77
             if row > 0 and -2 <= j <= 0:
                 h *= 1.21
-            hh.append((x, y, w, d, h))
+            (shoulder if row < 2 else hh).append((x, y, w, d, h))
             if (row + j) % 7 == 0:
                 # Older rear roofs keep varied profiles below the towers.
                 st = 10 + rng.random() * 13
@@ -955,7 +1022,56 @@ def west_bank(root, wide=True):
                     (rng.uniform(0.58, 1.82), 0.354, 0.499),
                     rng.choice((sodium, cold)),
                 )
-    district(root, hh, distant=True)
+    district(root, shoulder, distant=False, bank="puxi")
+    # Landmark-adjacent neighbourhood anchors. These are invented individual
+    # buildings, not inaccurately named replicas of particular addresses.
+    if wide:
+        from .urban import palette, building
+
+        acc = palette("puxi", 0)
+        for i, (x, y, w, d, h, t, a) in enumerate(
+            (
+                (-234, 78, 28, 23, 55, 3, 0.17),
+                (-166, 111, 32, 23, 69, 5, -0.11),
+                (-77, 130, 34, 26, 76, 2, 0.08),
+                (14, 73, 32, 22, 46, 0, 0.013),
+                (85, 146, 25, 32, 101, 7, -0.136),
+                (144, 83, 28, 30, 51, 1, 0.12),
+                (207, 133, 31, 28, 73, 5, 0.048),
+                (273, 108, 29, 37, 60, 4, -0.072),
+                (346, 159, 26, 29, 69, 6, 0.23),
+            )
+        ):
+            building(b, 8301 + i * 79, (x, y, w, d, h), acc, yaw=a, typ=t, depth=0)
+
+    if hh:
+        district(root, hh, distant=True, bank="puxi")
+    # Courtyard lanes behind the famous first row: their small light pools
+    # articulate the darker side of the street, rather than painting roofs.
+    garden = surface("Puxi · plane-tree pocket courtyards", "475251", "terrain", 0.74)
+    iron = paint("485155", 0.52, 0.34)
+    for i in range(-34, 34):
+        x = i * 17.6
+        y = 77.2 + 2.21 * sin(i * 0.651)
+        if i % 5 in (0, 4):
+            b.box((x, y, 0.20), (15.1, 3.44, 0.366), garden)
+            coppice(b, (x - 0.6, y, 0.43), 3.56 + (i % 4) * 0.55, 1.77, 94000 + i, count=3)
+        if i % 3 == 0:
+            q = (x, y - 1.31, 4.81)
+            b.rod((x, y - 1.31, 0.18), q, 0.047, iron, n=6)
+            b.ball(q, (0.147, 0.164, 0.096), sodium, 8, 6)
+            if i % 6 == 0:
+                facade_spot(
+                    root,
+                    "Puxi · courtyard pools",
+                    q,
+                    (x - 0.18, y - 1.55, 0.024),
+                    340,
+                    "EAC391",
+                    69,
+                    0.21,
+                )
+
     # Bund Center's quiet lotus crown is visible above the older houses in wide views.
     if wide:
         p = V((-119.5, 92.7, 0))

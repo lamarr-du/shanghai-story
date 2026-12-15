@@ -10,6 +10,7 @@ from mathutils import Vector as V
 from blender.core.craft import Batch, X, Y, Z, arc, lit, pivot
 from blender.core.materials import _new_mat, hex_to_linear
 from blender.core.surfacing import Surface
+from blender.core.night import facade_spot, facade_area
 
 
 def glass(name, base, sky=None, glow=0.21, polished=0.27):
@@ -22,12 +23,12 @@ def glass(name, base, sky=None, glow=0.21, polished=0.27):
     g = Surface(m)
     c = hex_to_linear(base)
     hz = hex_to_linear(sky or base)
-    diffuse = g.noise(0.087, 420, detail=1, distort=0.02)
+    diffuse = g.noise(0.053, 420, detail=2, distort=0.02)
     spec = g.noise(0.678, -260, detail=2, distort=0.06)
     col = g.col(
-        diffuse, [(0.1, (*[x * 0.94 for x in c[:3]], 1)), (0.92, (*[x * 1.046 for x in c[:3]], 1))]
+        diffuse, [(0.1, (*[x * 0.64 for x in c[:3]], 1)), (0.92, (*[x * 1.21 for x in c[:3]], 1))]
     )
-    g.finish(col, g.map(spec, polished * 0.81, polished * 1.32), g.bump(spec, 0.0029, 0.093), 0.41, 0.15)
+    g.finish(col, g.map(spec, polished * 0.68, polished * 1.4), g.bump(spec, 0.0034, 0.115), 0.32, 0.29)
     bs.inputs["Coat Roughness"].default_value = 0.232
     bs.inputs["IOR"].default_value = 1.467
     fall = g.node("LayerWeight", -1060, 630)
@@ -36,7 +37,7 @@ def glass(name, base, sky=None, glow=0.21, polished=0.27):
         g.blend(hz, c, g.map(fall.outputs["Facing"], 0.431, 0.826), "MIX", x=-233, y=654),
         bs.inputs["Emission Color"],
     )
-    g.wire(g.map(diffuse, glow * 0.783, glow * 0.938, 0.18, 0.78, y=-10), bs.inputs["Emission Strength"])
+    g.wire(g.map(diffuse, glow * 0.22, glow * 0.83, 0.13, 0.81, y=-10), bs.inputs["Emission Strength"])
     m.diffuse_color = c
     if hasattr(m, "surface_render_method"):
         m.surface_render_method = "DITHERED"
@@ -80,17 +81,17 @@ def shanghai_tower(parent, location, height=288, base_radius=21.5, col=None):
     at_bs.inputs["Transmission Weight"].default_value = 0.474
     truss = glass("Tower · dark aluminium spandrel", "36566A", "688094", 0.407, 0.324)
     trim = glass("Tower · anodised stainless", "728591", "A6B8C5", 0.387, 0.29)
-    crease = lit("B8DBED", 1.036)
-    secondary = lit("A7C6D3", 0.374)
+    crease = lit("B3D1EA", 0.66)
+    secondary = lit("9BBAC9", 0.48)
     core_dull = glass("Tower · interior dark floors", "475868", "6F8290", 0.33, 0.381)
     lights = [
         lit(c, s)
         for c, s in [
-            ("B8D1E5", 0.88),
-            ("ABC9DD", 0.715),
-            ("DDBD99", 0.74),
+            ("B8D1E5", 1.22),
+            ("ABC9DD", 0.83),
+            ("EAC894", 1.22),
             ("8BACBF", 0.601),
-            ("CADCE4", 0.913),
+            ("E3CD9B", 1.91),
             ("A3BBCB", 0.412),
             ("E2CAAE", 0.45),
         ]
@@ -134,8 +135,10 @@ def shanghai_tower(parent, location, height=288, base_radius=21.5, col=None):
             )
             # Glass and light floors are separate layers. For normal floors use quiet
             # reflection plus a small occupied strip whose luminance is near the glazing.
-            u = (i + 41 * (k // 15)) % 17
-            occupied = interior and tenant is not None or tenant is not None and u in (4, 5, 6, 9)
+            u = (i + 41 * (k // 15) + i // 19 + (k // 26) * 3) % 17
+            occupied = (interior and tenant is not None) or (
+                tenant is not None and u in (4, 6, 9, 15) and (i + k * 11) % 7 != 0
+            )
             mesh_points = lambda a, z, o=0: (
                 point(k, a, o),
                 point(k + 1, a, o),
@@ -164,6 +167,7 @@ def shanghai_tower(parent, location, height=288, base_radius=21.5, col=None):
                     else lights[(int(tenant) + i // 6) % 4]
                 )
                 tint = lights[5] if u in (4, 9) and not interior else tint
+                tint = lights[4] if i > 116 and k % 9 < 7 else tint
                 lower = 0.44 if interior else 0.338
                 upper = 0.67 if interior else 0.688
                 # Recessed blind slat edges give intermittent relief within the strip.
@@ -216,6 +220,19 @@ def shanghai_tower(parent, location, height=288, base_radius=21.5, col=None):
             fin.ball(x + Z * 1.648, 0.203, lit("FF5E55", 2.1), 9, 5)
     core.build()
     fin.build()
+    facade_area(
+        root,
+        "Shanghai Tower · cool sky reflected in convex flank",
+        (-111, -53, 157),
+        (-2, -15, 126),
+        72600,
+        "87B6F1",
+        50,
+        132,
+    )
+    facade_area(
+        root, "Shanghai Tower · soft crown wash", (53, -35, 293), (0, 0, 273), 22100, "AECDEF", 24, 27
+    )
     return root
 
 
@@ -224,21 +241,23 @@ def pearl(parent, location, height=225, col=None):
     root = pivot("OrientalPearl_Root", parent, location, col)
     b = Batch("Oriental Pearl · concrete cores and structural lantern spheres", root, col)
     c = height / 468
-    concrete = glass("Pearl · shot faced pale concrete", "677182", "8F9DB3", 0.542, 0.459)
+    concrete = glass("Pearl · shot faced pale concrete", "5E637C", "888CAC", 0.34, 0.459)
     ring = glass("Pearl · polished steel triangular frame", "808087", "9BA2B4", 0.381, 0.306)
     tinted = glass("Pearl · window band glass", "815E7C", "B895AC", 0.421, 0.293)
     gaskets = glass("Pearl · darker joint reveals", "6A5667", "A488A9", 0.514, 0.427)
     infrared = lit("FF716B", 2.19)
-    balcony = lit("F3CDAC", 1.41)
+    balcony = lit("FFCB8C", 2.24)
+    orchid = lit("AD75E8", 1.57)
+    violet = glass("Pearl · recessed light baffles", "372E56", "8A6EE1", 0.46, 0.35)
     candy = [
         glass("Pearl · coloured spherical panels %d" % i, f, b, v, p)
         for i, (f, b, v, p) in enumerate(
             (
-                ("7E3E5F", "ED7AA1", 1.04, 0.247),
-                ("994968", "FA7498", 1.23, 0.27),
-                ("A35376", "FF90AE", 1.32, 0.274),
-                ("BE6581", "F38D9E", 1.15, 0.279),
-                ("714E6A", "AE8FAB", 0.63, 0.561),
+                ("361E3F", "9A5280", 0.51, 0.247),
+                ("603754", "A5517F", 0.58, 0.27),
+                ("7E4161", "B9699E", 0.61, 0.274),
+                ("6F4266", "A579AD", 0.62, 0.279),
+                ("593F65", "9E71BD", 0.49, 0.561),
                 ("ADA4B3", "E4C8CC", 0.616, 0.421),
             )
         )
@@ -262,6 +281,21 @@ def pearl(parent, location, height=225, col=None):
         for z in (112, 154, 204, 239, 278):
             b.rod(v0 + Z * (z * c), v0 + Z * ((z + 1.842) * c), 4.57 * c, ring, n=18)
             b.rod(v0 + Z * ((z + 1.842) * c), v0 + Z * ((z + 2.381) * c), 4.61 * c, concrete, n=18)
+        for z in (134, 176, 215, 251):
+            g = v0 + d * 3.08 * c + Z * (z * c)
+            b.box(g, (2.3 * c, 0.52 * c, 7.3 * c), violet)
+            if i != 1:
+                b.rod(g - Z * 2.18 * c, g + Z * 2.71 * c, 0.295 * c, orchid, n=8)
+        facade_spot(
+            root,
+            "Pearl · lavender leg uplight",
+            tuple(d * 68 * c + Z * 0.81),
+            tuple(d * 34 * c + Z * 31 * c),
+            54000,
+            "A37BF9",
+            31,
+            1.84,
+        )
         b.rod(v0 * 0.918 + Z * (276 * c), v0 * 0.16 + Z * (343 * c), 3.073 * c, concrete, 2.82 * c, n=20)
         b.rod(v0 * 0.962 + Z * (277 * c), v0 * 0.196 + Z * (338 * c), 0.52 * c, ring, 0.47 * c, n=6)
     # Dimensions at set scale derived from the two principal balls and upper Space Capsule.
@@ -300,7 +334,7 @@ def pearl(parent, location, height=225, col=None):
                 mid + Z * (z - R * thickness * 0.5),
                 mid + Z * (z + R * thickness * 0.5),
                 r2 + 0.098 * c,
-                tinted if bp == -0.39 else ring,
+                tinted if bp in (-0.39, 0.34) else ring,
                 n=n,
             )
             for k in range(n):
@@ -317,7 +351,7 @@ def pearl(parent, location, height=225, col=None):
                             3,
                         ),
                         0.063 * c,
-                        balcony,
+                        balcony if bp in (-0.192, 0.056) else orchid,
                         n=4,
                         cap=False,
                     )
@@ -359,18 +393,30 @@ def pearl(parent, location, height=225, col=None):
             b.rod(Z * z + d * r * 0.91, Z * (z + 7.71 * c) + d * r * 1.03, 0.087 * c, ring, n=5)
     b.ball(Z * 467.589 * c, 0.619 * c, infrared, n=10)
     b.build()
+    facade_area(root, "Pearl · lower violet wash", (-25, -36, 29), (0, 0, 43), 49000, "AD73EE", 21, 12)
+    facade_area(root, "Pearl · cool stem falloff", (16, -42, 88), (0, 0, 106), 99000, "7D91FF", 17, 42)
+    facade_area(
+        root,
+        "Pearl · reflected pink upper lantern",
+        (-26, -20, 139),
+        (0, 0, 129),
+        21000,
+        "EC8FC7",
+        16,
+        11,
+    )
     return root
 
 
 def jin_mao(parent, location, height=205, base_w=28, col=None):
     root = pivot("JinMaoTower", parent, location, col)
     b = Batch("Jin Mao · octagonal tiers, stainless fins and stepped crown", root, col)
-    silver = glass("Jin Mao · mullions", "8B8272", "BBAD99", 0.61, 0.296)
+    silver = glass("Jin Mao · mullions", "938576", "C0A67C", 0.45, 0.266)
     darker = glass("Jin Mao · cross-axial indent", "545E64", "889AAB", 0.373, 0.341)
     panel = glass("Jin Mao · glass", "526171", "91A4B4", 0.421, 0.276)
-    warm = lit("EBC794", 1.57)
-    suite = lit("D5BC98", 0.612)
-    white = lit("E2E1CE", 0.52)
+    warm = lit("FFD28D", 2.65)
+    suite = lit("DAB385", 1.21)
+    white = lit("F3DABA", 0.77)
     rng = Random(8642)
 
     def plan(radius, z):
@@ -439,12 +485,12 @@ def jin_mao(parent, location, height=205, base_w=28, col=None):
             for k in (0.0, 0.148, 0.846):
                 p = a + (c - a) * k + front * 0.163
                 b.beam(p + Z * 0.144, p + Z * (th - 0.524), 0.271 if j % 2 else 0.347, silver, 0.191)
-                if k == 0.0 and i < 8:
+                if k == 0.0 and i < 10:
                     b.rod(
                         p + Z * 0.761,
                         p + Z * (th - 0.464),
                         0.106,
-                        warm if (i + j) % 4 == 0 else silver,
+                        warm if j in (0, 1, 7) and (i + j) % 5 != 3 else silver,
                         n=5,
                     )
                 b.beam(
@@ -477,6 +523,19 @@ def jin_mao(parent, location, height=205, base_w=28, col=None):
         b.rod(Z * z, Z * (z + 0.101), max(0.073, 0.277 - 0.023 * j), warm, n=7)
     b.ball(Z * height, 0.077, lit("FFAA6F", 2.46), 8)
     b.build()
+    facade_area(
+        root,
+        "Jin Mao · amber light returns from podium roof",
+        (-18, -28, 18),
+        (0, 0, 65),
+        35900,
+        "FFCC88",
+        14,
+        24,
+    )
+    facade_area(
+        root, "Jin Mao · warmer stepped crown", (-16, -27, 160), (0, 0, 145), 24700, "FFCD94", 16, 48
+    )
     return root
 
 
@@ -495,7 +554,8 @@ def swfc(parent, location, height=238, width=32, col=None):
         )
     ]
     steel = glass("SWFC · aluminium reveals", "6E8795", "A3B8C6", 0.579, 0.27)
-    light = lit("AECEDC", 1.1)
+    light = lit("86D5EF", 1.95)
+    rim = lit("76D6F6", 1.68)
     joints = glass("SWFC · slab ends", "365869", "93ABB5", 0.394, 0.358)
     suites = [
         lit(c, s) for c, s in (("BED3DC", 0.64), ("8FBBC7", 0.531), ("DACEB4", 0.51), ("C5D2D6", 0.286))
@@ -578,7 +638,7 @@ def swfc(parent, location, height=238, width=32, col=None):
             D = V((q * 0.716 * w, y1, end_h))
             E = V((q * 0.713 * w, side * abs(T[0].y), height))
             b.poly([A, C, D, B], skins[0 if s > 0 else 2])
-            b.rod(A - Y * side * 0.001, B + Y * side * 0.003, 0.162, steel, n=6)
+            b.rod(A - Y * side * 0.001, B + Y * side * 0.003, 0.162, rim if side == -1 else steel, n=6)
             for u in (0.18, 0.47, 0.67, 0.91):
                 b.rod(A.lerp(C, u), B.lerp(D, u), 0.044, steel, n=5)
             b.rod(C, D, 0.114, steel, n=6)
@@ -620,4 +680,8 @@ def swfc(parent, location, height=238, width=32, col=None):
             x = w * (k / 11 - 0.5) * 0.685
             b.rod((x, y, end_h + 0.215), (x, y, end_h + 1.9), 0.069, steel, n=6)
     b.build()
+    facade_area(
+        root, "SWFC · off-axis cool gradient", (-29, -44, 143), (-2, 0, 156), 19500, "77ADC9", 16, 87
+    ).data.specular_factor = 0.27
+    facade_area(root, "SWFC · secondary chamfer", (36, -3, 102), (0, 0, 112), 16600, "9BCFCE", 11, 71)
     return root

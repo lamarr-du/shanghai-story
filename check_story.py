@@ -217,10 +217,23 @@ def evaluate(n):
         z_water = (water.matrix_world @ water.data.vertices[0].co).z
         m.metrics["wake_count"] = len(wakes)
     banks = [
-        o for o in meshes if o.name.startswith(("Bund · battered granite quay", "Lujiazui · piazza"))
+        o
+        for o in meshes
+        if o.name.startswith(
+            (
+                "Bund · battered granite quay",
+                "Lujiazui · piazza",
+                "puxi · urban terrace",
+                "pudong · urban terrace",
+                "Huangpu · river bend",
+                "puxi · aerial projecting docks",
+                "pudong · aerial projecting docks",
+            )
+        )
     ]
     hull_clear = 0
     ferry_cut = None
+    water_at_cut = None
     if n in (1, 20, 27, 28, 29, 30):
         house = next(o for o in meshes if o.name.startswith("Bund · ashlar"))
         # The bay has an unoccluded depth through the stone front plane, not a
@@ -305,6 +318,12 @@ def evaluate(n):
             src = wake.children[0].data.materials[0].node_tree
             wave = next(n for n in src.nodes if n.type == "TEX_NOISE" and n.noise_dimensions == "4D")
             ferry_cut = [*o.matrix_world.translation, wave.inputs["W"].default_value]
+            mat = water.data.materials[0].node_tree
+            advection = (
+                next(x for x in mat.nodes if x.type == "MAPPING").inputs["Location"].default_value
+            )
+            harmonics = [x for x in mat.nodes if x.type == "TEX_NOISE" and x.noise_dimensions == "4D"]
+            water_at_cut = [*advection, *(x.inputs["W"].default_value for x in harmonics)]
         if n == 2 and f >= 22:
             for sg in (-1, 1):
                 witness = point("Lane · grip registration " + str(sg))
@@ -382,6 +401,20 @@ def evaluate(n):
                     f"Pivot without needle/foot clearance: {f}",
                 )
         if n == 17:
+            name = "Zhangyuan_Hero"
+            blink_f = 34 + sum(map(ord, name)) % 13
+            for side in (-1, 1):
+                gaze = obj(f"{name} · internal gaze {side}").location
+                m.sample(f"eye_{side}_gaze_x_m", gaze.x)
+                if f in (blink_f, blink_f + 11):
+                    o = obj(f"{name} · sliding upper lid {side}")
+                    ev = o.evaluated_get(bpy.context.evaluated_depsgraph_get())
+                    hit, *_ = ev.ray_cast((gaze.x, 0.23, gaze.z), (0, -1, 0), distance=0.24)
+                    m.metrics[f"eyelid_{side}_front_ray_at_{f}"] = bool(hit)
+                    m.expect(
+                        hit == (f == blink_f),
+                        f"Lid did not expose/occlude an iris-centre ray: {f}/{side}",
+                    )
             m.sample(
                 "head_yaw_deg",
                 math.degrees(obj("Zhangyuan_Hero_Head").rotation_euler.z),
@@ -418,6 +451,7 @@ def evaluate(n):
         m.metrics["waterline_clearance_rays"] = hull_clear
     if ferry_cut:
         m.metrics["passing_ferry_cut_position_and_wake_clock"] = ferry_cut
+        m.metrics["river_optical_phase_endpoints"] = water_at_cut
     m.expect(bool(animated), "No changing transforms")
     result = dict(
         shot=n,
@@ -456,6 +490,14 @@ def main():
         name = "passing_ferry_cut_position_and_wake_clock"
         a, b = rows[22]["metrics"][name], rows[23]["metrics"][name]
         dx, dy, dz, dw = [v - u for u, v in zip(a, b)]
+        key = "river_optical_phase_endpoints"
+        aa, bb = rows[22]["metrics"][key], rows[23]["metrics"][key]
+        delta = [b - a for a, b in zip(aa, bb)]
+        ref = [0.85 / FPS, 0.35 / FPS, 0.0, 0.065 / FPS, 0.143 / FPS]
+        rows[23]["metrics"]["river_optical_phase_frame_step"] = delta
+        if len(delta) != len(ref) or max(abs(x - y) for x, y in zip(delta, ref)) > 4e-5:
+            rows[23]["failures"].append("Surface reflection harmonics jump at the cut")
+
         rows[23]["metrics"]["passing_ferry_at_cut_step_m"] = math.sqrt(dx * dx + dy * dy + dz * dz)
         rows[23]["metrics"]["wake_at_cut_phase_step"] = dw
         if not (

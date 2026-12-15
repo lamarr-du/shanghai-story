@@ -5,6 +5,7 @@ from random import Random
 from blender.core.craft import Batch, X, Y, Z, V, arc, frame, paint, lit, locate, aim, schedule
 from blender.core.surfacing import surface
 from blender.core.lighting import add_light, setup_act_lighting
+from blender.core.night import river_night, moving_water, humid_basin
 from blender.core.camera import create_cinema_camera
 from blender.assets.landmarks import (
     build_astronomy_museum,
@@ -14,6 +15,7 @@ from blender.assets.landmarks import (
 )
 from .crossing import passenger_boat
 from blender.assets.puxi import west_bank
+from blender.assets.riverfront import terrace, bend_background, harbour_landings
 
 
 def museum(scene):
@@ -111,66 +113,52 @@ def museum(scene):
     return cam
 
 
-def _distant(b, p, heading, seed=325):
-    """The next bend recedes in silhouettes, haze, dim facade strips and air gaps."""
-    from blender.assets.curtain import glass
+def _distant(b, at, heading, seed=325, taper=1.0):
+    """Three rows of roof families; plate and glass are separated by street gaps."""
+    from blender.assets.urban import palette, building
 
     rng = Random(seed)
     r = frame(heading)
-    slate = glass("Distant · humid sky on zinc", "3C4B61", "596F87", 0.256, 0.49)
-    muted = glass("Distant · blue grey reflection", "384B64", "537190", 0.334, 0.373)
-    brick = glass("Distant · masonry under blue haze", "4B4D5B", "678196", 0.334, 0.465)
-    smoke = glass("Distant · shaded parapets", "3C4A5B", "637B94", 0.249, 0.593)
-    lights = [lit(c, p) for c, p in (("8BABB9", 0.21), ("B3A38D", 0.186), ("89A9C3", 0.261))]
+    muted = palette("puxi", 2)
+    sidx = 0
     for row in range(3):
-        for j in range(-19, 20):
-            if j % 7 == -row or (j + row * 2) % 5 == 2:
-                continue
-            w = rng.uniform(21, 48)
-            h = rng.uniform(26, 91) * (1 + 0.129 * row)
-            d = rng.uniform(17, 33)
-            p0 = V(p) + r @ V((j * 47 + rng.uniform(-12, 12), row * 43 + rng.uniform(-9, 18), 0))
-            mat = rng.choice((slate, muted, brick))
-            if j % 4 == 0:
-                b.box(p0 + Z * h * 0.389, (w, d, h * 0.778), mat, r)
-                b.box(p0 + Z * h * 0.881, (w * 0.623, d * 0.859, h * 0.222), mat, r)
-            elif j % 4 == 1:
-                b.box(p0 + Z * h * 0.5, (w * 0.88, d * 0.774, h), mat, r)
-                b.box(p0 + r @ V((0, -0.087 * d, h + 1.38)), (w * 0.924, d * 0.241, 2.751), smoke, r)
-            else:
-                b.box(p0 + Z * h * 0.5, (w, d, h), mat, r)
-            b.box(p0 + Z * (h + 0.621), (w * 0.64, d * 0.69, 1.37), smoke, r)
-            b.box(
-                p0 + r @ V((w * 0.102, -d * 0.112, h + 2.237)), (w * 0.239, d * 0.394, 3.137), slate, r
-            )
-            if j % 4 == 0:
-                b.ball(p0 + Z * (h + 3.923), 0.337, lit("AC6966", 0.872), 7, 4)
-            for t in (0, 1):
-                yaw = r @ frame(pi * t / 2)
-                dx, dy = (w, d) if t == 0 else (d, w)
-                for k in range(int(h / 4.9)):
-                    if k % 4 in (0, 3) and (j + k) % 5 != 0:
-                        continue
-                    l = dx * rng.uniform(0.20, 0.63)
-                    a = p0 + yaw @ V((rng.uniform(-0.37, 0.27) * (dx - l), -dy * 0.501, 2.86 + 4.9 * k))
-                    b.box(a, (l, 0.103, rng.uniform(0.283, 0.814)), rng.choice(lights), yaw)
-    b.box(V(p) + r @ V((0, 68, -0.185)), (1851, 196, 1.79), slate, r)
-    for side in (-1, 1):
-        for j in range(37):
-            x = side * (23.8 + j * 24.0)
-            b.box(
-                V(p) + r @ V((x, -30.117, 1.023)),
-                (rng.uniform(3.48, 8.1), 0.197, 0.102),
-                lights[j % 3],
-                r,
-            )
+        x = -925 + rng.uniform(-32, 21)
+        while x < 955:
+            span = rng.uniform(28, 59)
+            px, py, _ = V(at) + r @ V((x, row * 61 + rng.uniform(-13, 17), 0))
+            height = rng.choice((15, 24, 28, 36, 45, 54, 73, 84, 112)) * rng.uniform(0.69, 1.23)
+            height *= taper
+            if (sidx + row) % 7 in (3, 6):
+                height *= 0.63
+            if (sidx + row) % 11 != 5:
+                spec = (px, py, span * rng.uniform(0.72, 0.91), rng.uniform(20, 41), height)
+                building(
+                    b,
+                    rng.randrange(1000000),
+                    spec,
+                    muted,
+                    yaw=heading + rng.uniform(-0.16, 0.15),
+                    typ=rng.choice((0, 1, 1, 2, 3, 4, 4, 5, 6, 7)),
+                    depth=2,
+                )
+            x += span
+            sidx += 1
+    b.box(V(at) + r @ V((0, 75, -0.41)), (1896, 214, 1.42), muted[1][0], r)
 
 
 def climb(scene):
     setup_act_lighting(scene, 5, enable_volume=False, elevated=True)
-    build_huangpu_river((0, -182, 0), 2260, 590, (1, 120), 0.461, 0.197)
+    river_night(scene, aerial=True)
+    moving_water(build_huangpu_river((0, -182, 0), 2260, 590, (1, 120), 0.461, 0.197), aerial=True)
     build_lujiazui_skyline((0, 0, 0))
     west_bank(build_bund_waterfront((-40, -389, 0), 0, night_boost=1.04))
+    humid_basin(
+        "Tower · dry upper and humid lower city air",
+        (0, -247, 154),
+        (2680, 1600, 323),
+        density=0.00028,
+        spread=247,
+    )
     b = Batch("Tower · the far bank")
     _distant(b, (0, -587, 0), pi)
     b.build()
@@ -184,11 +172,26 @@ def climb(scene):
 
 def bend(scene):
     setup_act_lighting(scene, 5, enable_volume=False, elevated=True)
-    build_huangpu_river((0, 243, 0), 2280, 1616, (1, 120), 0.474, 0.418)
-    west_bank(build_bund_waterfront((-223, 258, 0), -111, 1.264, 1.212))
-    build_lujiazui_skyline((214, 342, 0), -69, 0.968)
+    river_night(scene, aerial=True)
+    moving_water(build_huangpu_river((0, 243, 0), 2280, 1616, (1, 120), 0.474, 0.418), aerial=True)
+    west = build_bund_waterfront((-223, 258, 0), -111, 1.264, 1.097)
+    west_bank(west)
+    terrace(west, "puxi")
+    harbour_landings(west, "puxi")
+    humid_basin(
+        "Huangpu · falloff through river-air volume",
+        (3, 440, 165),
+        (2570, 1980, 354),
+        density=0.00042,
+        spread=284,
+    )
+    east = build_lujiazui_skyline((214, 342, 0), -69, 0.968)
+    terrace(east, "pudong")
+    harbour_landings(east, "pudong")
+    bend_background()
     b = Batch("Huangpu · last bend")
     _distant(b, (0, 861, 0), 0.196)
+    _distant(b, (-147, 1164, 0), 0.13, 851, taper=0.69)
     _distant(b, (-698, 246, 0), pi / 2, 716)
     _distant(b, (727, 197, 0), -pi / 2, 235)
     b.build()

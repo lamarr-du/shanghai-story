@@ -104,7 +104,14 @@ def shopfront():
     # A real second surface provides the reflection. No replicated/reversed cast.
     glass = mat_glass("C6D5DE", 0.021, "Zhangyuan · smoked shop window")
     bsdf = next(n for n in glass.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-    bsdf.inputs["Metallic"].default_value = 0.35
+    bsdf.inputs["Metallic"].default_value = 0.29
+    # Dust and breath soften the strong reflected window streak without
+    # erasing the companion. Reflections still come from the real scene.
+    from blender.core.surfacing import Surface
+
+    g = Surface(glass)
+    wear = g.noise(5.37, 500, detail=4.1, vector=g.stretch((1.01, 0.41, 0.77)), distort=0.32)
+    g.wire(g.map(wear, 0.016, 0.036, 0.26, 0.79), bsdf.inputs["Roughness"])
     b = Batch("Zhangyuan · real glass", shop)
     b.box((0, -0.007, 1.82), (9, 0.021, 2.43), glass)
     b.build()
@@ -130,6 +137,11 @@ def smooth(t):
 
 def build(scene):
     setup_act_lighting(scene, 3, sun_azimuth_deg=65, enable_volume=False)
+    for node in scene.world.node_tree.nodes:
+        if node.type == "BACKGROUND":
+            node.inputs["Strength"].default_value = 0.28
+        elif node.type == "TEX_SKY":
+            node.sun_intensity = 0.64
     shopfront()
     hero = build_commuter_figure(
         "Zhangyuan_Hero",
@@ -174,16 +186,16 @@ def build(scene):
         add_light(
             "Zhangyuan · warm book light",
             "AREA",
-            (-0.48, -0.67, 2.41),
-            energy=67,
-            color_hex="FFE2C3",
-            size=1.48,
+            (-0.72, -0.28, 2.09),
+            energy=51,
+            color_hex="FFEBDA",
+            size=1.25,
         ),
         (0.91, 0.66, 1.45),
     )
     aim(
         add_light(
-            "Zhangyuan · silk rim", "AREA", (2.18, 1.32, 2.17), energy=76, color_hex="FFC47F", size=1.10
+            "Zhangyuan · silk rim", "AREA", (1.90, 1.65, 2.10), energy=57, color_hex="F2D2AB", size=1.12
         ),
         (0.93, 0.85, 1.53),
     )
@@ -192,8 +204,8 @@ def build(scene):
             "Zhangyuan · skylight",
             "AREA",
             (1.41, -1.27, 1.81),
-            energy=27,
-            color_hex="BCE3FF",
+            energy=11,
+            color_hex="C5D9ED",
             size=1.92,
         ),
         (0.86, 0.65, 1.46),
@@ -209,10 +221,42 @@ def build(scene):
         ),
         (0.8, 2.61, 1.48),
     )
-    # Keep the virtual softboxes from appearing as rectangular reflections.
+    # Two small sources approximating distinct reflected shop apertures.
+    # Unlike dots on iris geometry these move over the curved cornea as the
+    # head turns, and disappear behind the real closing eyelid.
+    import bpy
+
+    iris_only = bpy.data.collections.new("Zhangyuan · small eye-light receivers")
+    for o in scene.objects:
+        if o.name.startswith("Zhangyuan") and "visible curved sclera" in o.name:
+            iris_only.objects.link(o)
+    for j, (pos, energy, color) in enumerate(
+        (
+            ((0.848, 0.254, 1.887), 0.74, "FFF0DC"),
+            ((0.286, 1.054, 1.623), 0.56, "DCE5F5"),
+        )
+    ):
+        glint = add_light(
+            f"Zhangyuan · small corneal reflection {j}",
+            "POINT",
+            pos,
+            energy=energy,
+            color_hex=color,
+            size=0.028,
+        )
+        glint.light_linking.receiver_collection = iris_only
+        glint.data.diffuse_factor = 0.03
+        glint.data.specular_factor = 0.93
+        glint.visible_camera = False
+        glint.visible_transmission = False
+    # Keep the large virtual softboxes out of the actual boutique reflection.
     for light in scene.objects:
         if light.type == "LIGHT" and light.data.type == "AREA":
             light.visible_glossy = False
+            light.visible_camera = False
+            light.visible_transmission = False
+            light.data.specular_factor = 0.0
+            light.data.transmission_factor = 0.0
     cam, focus = create_cinema_camera(
         "Cam_Shot17", 60, (0.1, -0.21, 1.49), (0, 0.92, 1.42), 4.3, True, 0.03, 240
     )

@@ -34,6 +34,7 @@ REELS = {
     17: (40, 57),
     18: (42, 53),
     21: (26, 37),
+    22: (72, 86),
     23: (64, 77),
     25: (69, 83),
     27: (58, 69),
@@ -263,7 +264,7 @@ def audit(base: Path, target: Path):
     print(f"{len(records)} PNG checks, {len(samples)} motion samples, {expected} decoded review frames.")
 
 
-def compare(base: Path, before: Path, target: Path):
+def compare(base: Path, before: Path, target: Path, baseline_rev="e8b07bb"):
     """Compare the same local frames using an independently rendered source tree."""
     target.mkdir(exist_ok=True, parents=True)
     records = {}
@@ -286,7 +287,7 @@ def compare(base: Path, before: Path, target: Path):
             1,
             cv.LINE_AA,
         )
-        for x, words in ((17, "BEFORE / c8bad70"), (990, "AFTER / MATERIAL AND DETAIL PASS")):
+        for x, words in ((17, "BEFORE / " + baseline_rev), (990, "AFTER / MATERIAL AND DETAIL PASS")):
             cv.putText(im, words, (x, 53), cv.FONT_HERSHEY_SIMPLEX, 0.62, (206, 190, 167), 1, cv.LINE_AA)
         write_jpg(target / f"shot-{n:02d}-before-after.jpg", im, 93)
     (target / "baseline-frames.json").write_text(json.dumps(records, indent=2) + "\n", encoding="utf-8")
@@ -330,7 +331,12 @@ def main():
         "--resume", action="store_true", help="Resume only an unchanged source revision and settings."
     )
     p.add_argument(
-        "--baseline", type=Path, help="Optional c8bad70 midpoint PNG directory, 960x540 at 9 spp."
+        "--baseline", type=Path, help="Optional e8b07bb midpoint PNG directory, 960x540 at 9 spp."
+    )
+    p.add_argument(
+        "--baseline-rev",
+        default="e8b07bb",
+        help="Short baseline revision to label on comparison sheets.",
     )
     p.add_argument("--device", choices=("cpu", "auto", "cuda", "optix"), default="cpu")
     p.add_argument(
@@ -345,7 +351,7 @@ def main():
         render(base, args.device, resume=args.resume)
     audit(base, target)
     if args.baseline:
-        compare(base, args.baseline.resolve(), target / "comparison")
+        compare(base, args.baseline.resolve(), target / "comparison", args.baseline_rev)
     if args.timing:
         timing_test(base, target)
 

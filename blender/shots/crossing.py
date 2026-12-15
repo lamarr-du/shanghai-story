@@ -6,18 +6,23 @@ from blender.core.scene import damped_step
 from blender.core.surfacing import surface
 from blender.core.camera import create_cinema_camera, create_aim_and_focus_rig
 from blender.core.lighting import add_light, setup_act_lighting
+from blender.core.night import river_night, moving_water
 from blender.assets.landmarks import build_ferry_deck, build_lujiazui_skyline, build_huangpu_river
 from blender.assets.bike_rider import build_commuter_bike, build_commuter_figure
 from blender.assets.people import grip, foot, drivetrain
+from blender.assets.riverfront import base_podiums, terrace
 from blender.assets.vessels import passenger_boat as passenger_boat
 
 
 def _boat(scene, wide):
     setup_act_lighting(scene, 5 if wide else 4, enable_volume=False)
+    river_night(scene, dusk=not wide)
     start = 150 if wide else 0
     # Water phase is continuous through the cut, including the world-space skyline.
-    build_huangpu_river((0, 226, 0), 2020, 1024, (1 - start, 300 - start), 1.148, 0.196)
-    build_lujiazui_skyline((-14, 499, 0))
+    moving_water(build_huangpu_river((0, 226, 0), 2020, 1024, (1 - start, 300 - start), 1.148, 0.196))
+    downtown = build_lujiazui_skyline((-14, 499, 0))
+    base_podiums(downtown)
+    terrace(downtown, "pudong")
     passing = passenger_boat("PassingFerry", (-134, 243, 0), 0.042, 0.976, phase=start)
     ferr = build_ferry_deck("Ferry_Root", (0, 0, 1.35))["root"]
     b = Batch("Ferry · brass sleeves, cleats and inspection plates", ferr)
@@ -41,9 +46,9 @@ def _boat(scene, wide):
         passing.location = (-107 + 9.56 * t, 228 + 0.406 * t, 0.065 * cos(t * 2.66))
         passing.keyframe_insert(data_path="location", frame=f)
     for p, q, w, c, s in [
-        ((0.79, 0.141, 2.341), (0.0, 1.11, 1.31), 33, "FFCC8B", 1.472),
-        ((1.641, 2.125, 1.911), (0.243, 1.11, 1.351), 25, "86B9F3", 1.147),
-        ((-1.011, 1.938, 2.083), (-0.282, 1.028, 1.478), 20, "FFC881", 0.732),
+        ((0.79, 0.141, 2.341), (0.0, 1.11, 1.31), 29, "F9E1BE", 1.486),
+        ((1.641, 2.125, 1.911), (0.243, 1.11, 1.351), 24, "9DBCEE", 1.147),
+        ((-1.011, 1.938, 2.083), (-0.282, 1.028, 1.478), 17, "FFE0B1", 0.914),
     ]:
         light = aim(add_light("Ferry · cabin glow", "AREA", p, energy=w, color_hex=c, size=s), q)
         light.parent = ferr

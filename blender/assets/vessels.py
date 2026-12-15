@@ -222,7 +222,7 @@ def _wake_shader(name, shade, shift=0, short=False):
         x=-460,
         y=-60,
     )
-    noise = g.map(n.outputs["Fac"], 0.006, 0.62, 0.34, 0.72, x=-470, y=-290)
+    noise = g.map(n.outputs["Fac"], 0.014, 0.79, 0.31, 0.72, x=-470, y=-290)
     opacity = g.blend(g.blend(swell, fall, y=360), g.blend(tail, noise, y=0), x=65, y=180)
     g.finish(
         g.col(n.outputs["Fac"], [(0.3, "45636B"), (0.79, shade)]),
@@ -230,7 +230,7 @@ def _wake_shader(name, shade, shift=0, short=False):
         g.bump(n.outputs[0], 0.035, 0.45),
     )
     g.bs.inputs["Emission Color"].default_value = hex_to_linear("8299A6")
-    g.bs.inputs["Emission Strength"].default_value = 0.087
+    g.bs.inputs["Emission Strength"].default_value = 0.201 if short else 0.126
     transparency = g.node("BsdfTransparent", 230, -250)
     mix = g.node("MixShader", 490, 50)
     g.wire(opacity, mix.inputs[0])
@@ -269,9 +269,9 @@ def _wake(vessel, origin, heading, scale, phase):
                         else (1.1 + 1.1 * sin(5.3 * t))
                     )
                     wd = (
-                        (0.083 + 0.435 * t + 0.56 * t**2) * (1 + 0.18 * branch)
+                        (0.126 + 0.69 * t + 0.76 * t**2) * (1 + 0.18 * branch)
                         if not short
-                        else (0.18 + 1.68 * t)
+                        else (0.32 + 1.88 * t)
                     )
                     a = V((x, (y - wd) * s, (0.018 + 0.004 * branch) / scale))
                     c = V((x, (y + wd) * s, (0.018 + 0.004 * branch) / scale))
