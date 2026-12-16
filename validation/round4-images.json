@@ -1,0 +1,102 @@
+{
+  "center_shots": 30,
+  "target_endpoint_shots": [
+    1,
+    28,
+    29,
+    30
+  ],
+  "files": {
+    "shot01_f0046.png": "b8a53d818e7cbe9b1e6eb330f0f84840d6212075e339ee336722d66b0fcb1f9a",
+    "shot02_f0076.png": "99c09b47725ccfffb4d6457c4e78cb6a897b8c93eb3fc95da99e90d8c4e5a56a",
+    "shot03_f0046.png": "6932c2bb88435fe2a3accf210294a34114ff99fbbd4cb6f1d76998c8a94ecbac",
+    "shot04_f0076.png": "6d999110d869037c42dd79354f5fb8d95fbd457082e99190a11ceb19ef39f072",
+    "shot05_f0060.png": "2849f4f03252ede6790b8d41f709e6c923ac5e87058a3c9417eab08035eecdca",
+    "shot06_f0060.png": "b3f1da20b05cf8c34688c977ed2c0234464a08321c1b3cf79523b73b3df01f44",
+    "shot07_f0076.png": "114ac0a8895f2bc69ca5edbee4fca652d37998712695e941b3872fb744e2a069",
+    "shot08_f0060.png": "9faf1c2a52362d60093b5c087b46940501e80ee3b35465723e851e9e5f2faab5",
+    "shot09_f0060.png": "cf6b349826c4859209741afcbff4c8567f3286f4d3d37ddd8b25ad0ba1dcf0f3",
+    "shot10_f0046.png": "e05fe6ed713a3288ab71f694af25847b9ff7e60ac7de701e0b22c2ca08945087",
+    "shot11_f0046.png": "d1805c71f34acd2a01d9481c2ea140af8612603eda46cd7f51263262dfd70485",
+    "shot12_f0076.png": "108ceccca5cc93313cd1cd58daadcd88297f9244955f562c8d20a3b69bc93032",
+    "shot13_f0060.png": "b63dacd824d5adbe3213bec4d94d706cbe9c053cd4d7a5f3a94d2bdf2f04e6ea",
+    "shot14_f0060.png": "9b699fb3508b58372611db68e83b5907a0f34c870d9d471eccaeb49e25f81292",
+    "shot15_f0060.png": "67666e8680f2995d9cbece475bffb6bb0638e91dd6417f99131aa9b870c93905",
+    "shot16_f0046.png": "53269ead63894488c93ed14b58084e06b37911f8e75931f8efccd08f901e7d57",
+    "shot17_f0076.png": "b20f1a297efeb5b98b34169192f54b830e7baf087c457937f6b35c6272099501",
+    "shot18_f0060.png": "8275c54fc7c777dc72b68462fd57a20ceca7454c230dfe4d7e702ca4f8047dac",
+    "shot19_f0060.png": "7dc40c0f35b8ba626c90cc4fa48750fffd3315c8e79c2ca29efb07651adcf63e",
+    "shot20_f0060.png": "e624e11b217273b241069140e936f9899d2c9c142bfb50a437da035a938dc3af",
+    "shot21_f0046.png": "c6e0b7d8fad085a39852678f77790c0a0411e409be6ed74f158f13414ec1038c",
+    "shot22_f0076.png": "fe4ee4e8786d95d63bd21b8a2f42458b8470c0d782c6f1b956e1e39d7dace024",
+    "shot23_f0076.png": "bc5313bb38dd461ea7acdf1674d9bf10e9c087f7c8654c26e821c66908ab6c96",
+    "shot24_f0046.png": "ecc34e486eb9a1ee165c35aac28382f3a7cb1f31b761dfde441d34d8607848ad",
+    "shot25_f0060.png": "9fdd69d1da4c420b490f3ca4d86b0513e2269cb209fbe58e9bad9350d720c397",
+    "shot26_f0060.png": "1080ac014afc95159725249f5c5ef9544d4eae1d30099876e3e008eea0d7f196",
+    "shot27_f0060.png": "b5f0077cc986f4af45fab518c3ebca382267d0b5be9b9d30eaceef4d32ae3df4",
+    "shot28_f0060.png": "2c63c3123890c14dff8c47d5dd9c62bc13674cbd1ace2cedabc7ee358a138e2b",
+    "shot29_f0046.png": "ea23fa300338ad5ebea12880af861e5adfacf9f081e880d3d53fc5cc46f24c30",
+    "shot30_f0076.png": "b4244fa78ff3ae5f3b140efdba93b722c1012cf815abb8fd0232ddd0e72b6546",
+    "shot01_f0008.png": "3a9b92becd1d65b256a4df466646ffa2e19aec6e653c64611d73bcf321a886ef",
+    "shot01_f0083.png": "dba6c0ff9520a41fd3f194af58e4f299a2922dfa3d1a53a516056dd7ad045662",
+    "shot28_f0011.png": "e48e1f549fa1a482894b4bb0fed032a5bcad816113c66abb146125754aff57d8",
+    "shot28_f0110.png": "b749bcd43f0cd9402c1b92dab91643cd5a0284f6dabec2bb23bc91fc74434cdf",
+    "shot29_f0008.png": "ad9ceaa2b1b2b5f275f53429f7ecff49672596bb77b3b253a1a800b1cefa427c",
+    "shot29_f0083.png": "83d03432ace8d147b9a99b100e8efe1b82b7215f610d2cb755159ffd008a2834",
+    "shot30_f0013.png": "2bf74e9a7ccf1d2aa536a3e85a89933cac08990d792ed4147fea3087854ddd0b",
+    "shot30_f0138.png": "955a6dce5de4a08a33af4afca1ee759747d6877ea69202aff3a0c2b37477c0a7"
+  },
+  "round4_optical_revision": "5d7af9f42945c4f26f44e1c78f3fc21bff822d57",
+  "native_review": {
+    "blender_version": "4.5.17 LTS",
+    "profile": "preview",
+    "engine": "Cycles",
+    "device": "CPU",
+    "samples_cap": 10,
+    "fresh_render_without_resume": true,
+    "shot_01_rgb_identical_to": "31b534d43bedb693aecafac77257c342cf3e4bbc",
+    "finished_title_and_fade": "verified separately in round4-pilot.json",
+    "frames": [
+      {
+        "file": "shot01_f0046.png",
+        "size": [
+          1920,
+          1080
+        ],
+        "sha256": "5e17c8d83c74fcf1bf71b38843369670fcb83da53e1ccf242502e9ac75b27852"
+      },
+      {
+        "file": "shot30_f0047.png",
+        "size": [
+          1920,
+          1080
+        ],
+        "sha256": "569e9dbc916b923a7d1133c2b62f325ba34223e4ecab5f28c10e979668f906db"
+      },
+      {
+        "file": "shot30_f0076.png",
+        "size": [
+          1920,
+          1080
+        ],
+        "sha256": "4462d024711ef7fea6b3e047940356dc63784edba0ee21b3cb4d437c64ff3749"
+      }
+    ]
+  },
+  "finale_hedge_geometry_witness": {
+    "actual_hedge_polygon_count": 507144,
+    "leaf_material_face_counts": {
+      "Night promenade · wax evergreen 495438": 105468,
+      "Night promenade · wax evergreen 53654A": 118824,
+      "Night promenade · wax evergreen 314332": 46900,
+      "Night promenade · wax evergreen 3C4D33": 105960,
+      "Night promenade · wax evergreen 263628": 47728,
+      "Night promenade · wax evergreen 6D774D": 82264
+    },
+    "vertical_guard_ray_hits": {
+      "raised_hedge": 260,
+      "leaf_litter_and_low_growth": 8
+    },
+    "ray_count": 686
+  }
+}

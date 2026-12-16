@@ -290,7 +290,7 @@ def evaluate(n):
             bank_inverse = [(o, o.matrix_world.inverted()) for o in banks]
             for w in wakes:
                 vessel = w.constraints[0].target
-                for x, y in (
+                old_stations = (
                     (-13.65, 2.03),
                     (-13.65, -2.03),
                     (-7.45, 3.71),
@@ -300,7 +300,23 @@ def evaluate(n):
                     (9.75, 2.88),
                     (9.75, -2.88),
                     (14.77, 0),
-                ):
+                )
+                cruise = (
+                    (-15.0, 2.9),
+                    (-11.0, 3.6),
+                    (-3.0, 4.12),
+                    (5.3, 4.12),
+                    (11.4, 3.6),
+                    (14.1, 2.6),
+                )
+                if vessel.name in ("ReflectedFerry", "FinaleFerry"):
+                    stations = [(x, y * s) for x, y in cruise for s in (-1, 1)] + [
+                        (16.61, 0),
+                        (-16.71, 0),
+                    ]
+                else:
+                    stations = old_stations
+                for x, y in stations:
                     p = vessel.matrix_world @ V((x, y, 0))
                     for o, inv in bank_inverse:
                         q = inv @ V((p.x, p.y, z_water + 0.582))
@@ -470,13 +486,39 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("shots", type=int, nargs="*", metavar="N")
     p.add_argument("--out", type=Path, default=Path("work/kinematics.json"))
+    p.add_argument(
+        "--isolate",
+        action="store_true",
+        help="Evaluate one Blender worker process per scene.",
+    )
+    p.add_argument("--worker", action="store_true", help=__import__("argparse").SUPPRESS)
     args = p.parse_args()
     if any(not 1 <= n <= 30 for n in args.shots):
         p.error("Each shot must be in 1..30")
     shots = list(dict.fromkeys(args.shots or range(1, 31)))
+    if args.worker:
+        if len(shots) != 1:
+            p.error("A worker accepts exactly one shot")
+        print(json.dumps(evaluate(shots[0])))
+        return
     rows = {}
     for n in shots:
-        r = rows[n] = evaluate(n)
+        if args.isolate:
+            import subprocess
+            import sys
+
+            task = subprocess.run(
+                [sys.executable, __file__, str(n), "--worker"],
+                capture_output=True,
+                text=True,
+            )
+            if task.returncode:
+                raise RuntimeError(
+                    f"Shot {n} worker exited {task.returncode}\n{task.stdout}\n{task.stderr}"
+                )
+            r = rows[n] = json.loads(task.stdout.splitlines()[-1])
+        else:
+            r = rows[n] = evaluate(n)
         print(
             f"{n:02d} {r['frames']:3d} frames • {r['moving_transforms']:3d} changing nodes • "
             f"{r['metrics']} {r['failures']}",

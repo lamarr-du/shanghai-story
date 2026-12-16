@@ -25,7 +25,8 @@ from blender.core.camera import create_aim_and_focus_rig
 from blender.assets.bike_rider import build_commuter_bike
 from blender.assets.hands import digit, palm
 from blender.assets.landmarks import build_bund_waterfront, build_huangpu_river
-from .crossing import passenger_boat
+from blender.assets.vessels import sightseeing_cruiser
+from blender.core.night import bund_at_night, bund_ripples, metric_reach_wave_mesh, quay_bounced_radiance
 
 
 def _hand(origin):
@@ -175,10 +176,32 @@ def _hand(origin):
 
 def build_bell_bund_scene(scene, is_opening_shot01):
     setup_act_lighting(scene, 6, enable_volume=False)
-    build_bund_waterfront((1.04, -75.2, 1.362), 0, 1.026, 1.11)
-    build_huangpu_river((0, -41, -0.719), 817, 117, (1, 90), 0.744, 0.24)
-    boat = passenger_boat("ReflectedFerry", (-24, -43, -0.719), 0, 0.396)
-    schedule(boat, "location", [(1, (-24, -43, -0.719)), (90, (-2.16, -43, -0.719))], linear=True)
+    close = is_opening_shot01
+    build_bund_waterfront((1.04, -75.2, 1.362), 0, 1.026, 1.11, embankment="near")
+    river = build_huangpu_river((0, -41, -0.719), 817, 117, (1, 90), 0.744, 0.24)
+    bund_at_night(scene)
+    bund_ripples(river)
+    # World locations of existing quayside luminaires, not screen positions.
+    quay_bounced_radiance(
+        river,
+        [
+            (
+                1.04 - 1.026 * x,
+                -75.2 - 1.026 * (-25.117 + 0.000039 * x * x + 0.293 * sin(x * 0.028) + 0.56),
+                1.362 + 1.026 * (2.87 + 0.22 * cos(j)),
+                (0.25, 0.69, 0.29, 0.64, 0.32, 0.53, 0.28, 0.72, 0.35)[j],
+            )
+            for j, x in enumerate((-113, -83, -56, -24, 4, 39, 63, 109, 135))
+        ],
+    )
+    metric_reach_wave_mesh(river, keep_wake_y=-42.3)
+    boat = sightseeing_cruiser("ReflectedFerry", (-24.2, -42.3, -0.719), 0.1324, 0.49)
+    schedule(
+        boat,
+        "location",
+        [(1, (-24.2, -42.3, -0.719)), (90, (-6.20, -39.9013, -0.719))],
+        linear=True,
+    )
     rng = Random(619)
     b = Batch("Quay · reflected lamps")
     shades = [lit(c, s) for c, s in (("FFE0A8", 5.711), ("FF9457", 3.976), ("90CCEE", 3.271))]
@@ -194,6 +217,17 @@ def build_bell_bund_scene(scene, is_opening_shot01):
     bike = build_commuter_bike("HeroBike", paint_hex="203F3C")
     bpy.context.view_layer.update()
     bell = bike["bell"]["root"]
+    if close:
+        # The artificial raised scratch in the older hero crop is several
+        # hundred pixels long here; preserve it only in the wider reveal.
+        bike["bell"]["scratch"].hide_render = True
+        material = bike["bell"]["dome"].data.materials[0]
+        for node in material.node_tree.nodes:
+            if node.type == "BUMP":
+                node.inputs["Strength"].default_value = 0.00085
+            elif node.type == "MAP_RANGE":
+                node.inputs["To Min"].default_value = 0.0015
+                node.inputs["To Max"].default_value = 0.0042
     origin = V((0, 0, 1.05))
     bike["root"].location = origin - bell.matrix_world.translation
     bell.rotation_euler.x = radians(16)
@@ -214,7 +248,12 @@ def build_bell_bund_scene(scene, is_opening_shot01):
         dark,
         n=32,
     )
-    for z, r in ((-0.0067, 0.0246), (-0.0018, 0.03031), (0.002, 0.02981), (0.0311, 0.0037)):
+    for z, r in (
+        (-0.0067, 0.0246),
+        (-0.0018, 0.03031),
+        (0.002, 0.02981),
+        (0.0311, 0.0037),
+    ):
         b.path(arc((0, 0, z), X * r, Y * r, n=60), 0.000418, silver, n=7)
     b.rod((-0.003, 0, 0.0321), (0.003, 0, 0.0321), 0.00039, silver, n=6)
     b.build()
@@ -231,8 +270,17 @@ def build_bell_bund_scene(scene, is_opening_shot01):
         ((-0.276, 0.271, 1.301), (0, 0, 1.05), 2.74, "94C4F2", 0.261),
         ((-0.151, -0.21, 1.21), (0, -0.081, 1.055), 2.14, "F7EBDF", 0.088),
     ]:
-        lamp = aim(add_light("Quay · station lamp", "AREA", p, energy=w, color_hex=col, size=size), q)
+        lamp = aim(
+            add_light("Quay · station lamp", "AREA", p, energy=w, color_hex=col, size=size),
+            q,
+        )
         lamp.visible_glossy = False
+        lamp.visible_transmission = False
+        # The nearby prop-fill panels should expose sleeves and metal edges,
+        # not form a tiny white softbox in the centre of the distant view.
+        if close:
+            lamp.data.specular_factor = 0.0
+            lamp.data.transmission_factor = 0.0
     close = is_opening_shot01
     sight = origin + V((0.001, 0, 0.0051))
     cam, look, focus = create_aim_and_focus_rig(
@@ -245,7 +293,9 @@ def build_bell_bund_scene(scene, is_opening_shot01):
         0.002,
         1570,
     )
-    if not close:
+    if close:
+        cam.data.dof.use_dof = False
+    else:
         cam.data.shift_x = 0.184
         cam.data.shift_y = -0.024
     locate(

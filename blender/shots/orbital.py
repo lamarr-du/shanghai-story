@@ -173,8 +173,11 @@ def climb(scene):
 def bend(scene):
     setup_act_lighting(scene, 5, enable_volume=False, elevated=True)
     river_night(scene, aerial=True)
-    moving_water(build_huangpu_river((0, 243, 0), 2280, 1616, (1, 120), 0.474, 0.418), aerial=True)
-    west = build_bund_waterfront((-223, 258, 0), -111, 1.264, 1.097)
+    moving_water(
+        build_huangpu_river((0, 243, 0), 2280, 1616, (1, 120), 0.474, 0.418),
+        aerial=True,
+    )
+    west = build_bund_waterfront((-223, 258, 0), -111, 1.264, 1.097, embankment=True)
     west_bank(west)
     terrace(west, "puxi")
     harbour_landings(west, "puxi")
@@ -196,17 +199,27 @@ def bend(scene):
     _distant(b, (727, 197, 0), -pi / 2, 235)
     b.build()
     boat = passenger_boat("GrandBendFerry", (-41, 156, 0), 0.40, 1.327)
-    schedule(boat, "location", [(1, (-41, 156, 0)), (120, (29, 185.59, 0))], linear=True)
-    for i, (x, y, angle) in enumerate(((-71, 353, 2.03), (27, 512, -0.84), (-105, 73, 1.32))):
+    schedule(
+        boat, "location", [(1, (-41, 156, 0)), (120, (29, 185.59, 0))], linear=True
+    )
+    for i, (x, y, angle) in enumerate(
+        ((-71, 353, 2.03), (27, 512, -0.84), (-105, 73, 1.32))
+    ):
         q = V((x, y, 0))
         other = passenger_boat(
-            "Huangpu · service launch " + str(i), q, angle, 0.42 + i * 0.105, role="launch"
+            "Huangpu · service launch " + str(i),
+            q,
+            angle,
+            0.42 + i * 0.105,
+            role="launch",
         )
         dest = q + V((cos(angle), sin(angle), 0)) * (28 + 2.12 * i)
         schedule(other, "location", [(1, q), (120, dest)], linear=True)
     cam, look = create_cinema_camera(
         "Cam_Shot28", 24, (-7, -392, 212), (10, 289, 91), 8, False, 0.132, 3820
     )
-    schedule(cam, "location", [(1, (-7, -392, 212)), (120, (-14, -513, 248))], linear=True)
+    schedule(
+        cam, "location", [(1, (-7, -392, 212)), (120, (-14, -513, 248))], linear=True
+    )
     schedule(look, "location", [(1, (10, 289, 91)), (120, (23, 307, 79))], linear=True)
     return cam

@@ -1,0 +1,131 @@
+{
+  "intro": {
+    "frames": 12,
+    "optical_cpu_spp_limit": 6,
+    "resolution": [
+      384,
+      216
+    ],
+    "fps": 30,
+    "global_interval_frames": [
+      0,
+      12
+    ],
+    "pcm_interval_samples": [
+      0,
+      19200
+    ],
+    "lag_correlation_by_channel": [
+      [
+        0,
+        0.9999369459431198
+      ],
+      [
+        0,
+        0.9995467001006394
+      ]
+    ],
+    "video_sha256": "267c27a52ccff7e9f0241ce4cc2cb9f01e2bd136e0aa46238f1bfc86a983ada3",
+    "decoded_first_last_mean_levels": [
+      0.0,
+      48.3626
+    ]
+  },
+  "boat": {
+    "frames": 15,
+    "optical_cpu_spp_limit": 6,
+    "resolution": [
+      384,
+      216
+    ],
+    "fps": 30,
+    "global_interval_frames": [
+      37,
+      52
+    ],
+    "pcm_interval_samples": [
+      59200,
+      83200
+    ],
+    "lag_correlation_by_channel": [
+      [
+        0,
+        0.9993343234208202
+      ],
+      [
+        0,
+        0.9995465211792461
+      ]
+    ],
+    "video_sha256": "92fea8bc66afc5a54c991b61285bd81caaa3adbf929ddef3898bf7327f5dd11d",
+    "decoded_first_last_mean_levels": [
+      52.7541,
+      53.2272
+    ]
+  },
+  "riders": {
+    "frames": 15,
+    "optical_cpu_spp_limit": 6,
+    "resolution": [
+      384,
+      216
+    ],
+    "fps": 30,
+    "global_interval_frames": [
+      3487,
+      3502
+    ],
+    "pcm_interval_samples": [
+      5579200,
+      5603200
+    ],
+    "lag_correlation_by_channel": [
+      [
+        0,
+        0.999746420585823
+      ],
+      [
+        0,
+        0.9996111519115504
+      ]
+    ],
+    "video_sha256": "47541121c926ed741fe9bab5eb38ba98e42173461fda67ef685f531a11b3c2fd",
+    "decoded_first_last_mean_levels": [
+      43.5065,
+      44.2206
+    ]
+  },
+  "outro": {
+    "frames": 12,
+    "optical_cpu_spp_limit": 6,
+    "resolution": [
+      384,
+      216
+    ],
+    "fps": 30,
+    "global_interval_frames": [
+      3588,
+      3600
+    ],
+    "pcm_interval_samples": [
+      5740800,
+      5760000
+    ],
+    "lag_correlation_by_channel": [
+      [
+        0,
+        0.9985240443969902
+      ],
+      [
+        0,
+        0.9988667125188925
+      ]
+    ],
+    "video_sha256": "2ce4bd52699aa3b3f00c8761b27ca285bcd68eb8b1c486b175c38a44913a9bb6",
+    "decoded_first_last_mean_levels": [
+      36.2524,
+      0.0
+    ]
+  },
+  "complete_soundtrack_sha256": "ee56048c306d04a08807482922ae7e2d9422a7a0b12564b382ccb370567fcea0"
+}

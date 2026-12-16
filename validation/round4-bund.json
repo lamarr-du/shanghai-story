@@ -1,0 +1,74 @@
+{
+  "1": {
+    "shot": 1,
+    "frames": 90,
+    "crown_vertices": 6514,
+    "shore_faces": 183778,
+    "reveal_rays_m": [
+      1.161,
+      0.9625,
+      1.29
+    ],
+    "hsbc_side_portico_reveals_m": {
+      "shaft": -1.94142,
+      "recessed_glazing": 3.803,
+      "wing_casement": 2.5165
+    },
+    "cruiser_span_m": 18.1591,
+    "wake_max_z_error_m": 0.0,
+    "real_convex_bell": "HeroBike_Bell_Dome"
+  },
+  "28": {
+    "shot": 28,
+    "frames": 120,
+    "crown_vertices": 6514,
+    "shore_faces": 78096,
+    "reveal_rays_m": [
+      1.161,
+      0.9625,
+      1.29
+    ],
+    "hsbc_side_portico_reveals_m": {
+      "shaft": -1.94142,
+      "recessed_glazing": 3.803,
+      "wing_casement": 2.5165
+    }
+  },
+  "29": {
+    "shot": 29,
+    "frames": 90,
+    "crown_vertices": 6514,
+    "shore_faces": 183778,
+    "reveal_rays_m": [
+      1.161,
+      0.9625,
+      1.29
+    ],
+    "hsbc_side_portico_reveals_m": {
+      "shaft": -1.94142,
+      "recessed_glazing": 3.803,
+      "wing_casement": 2.5165
+    },
+    "cruiser_span_m": 18.1591,
+    "wake_max_z_error_m": 0.0,
+    "real_convex_bell": "HeroBike_Bell_Dome"
+  },
+  "30": {
+    "shot": 30,
+    "frames": 150,
+    "crown_vertices": 6514,
+    "shore_faces": 78096,
+    "reveal_rays_m": [
+      1.161,
+      0.9625,
+      1.29
+    ],
+    "hsbc_side_portico_reveals_m": {
+      "shaft": -1.94142,
+      "recessed_glazing": 3.803,
+      "wing_casement": 2.5165
+    },
+    "cruiser_span_m": 38.4708,
+    "wake_max_z_error_m": 0.0
+  }
+}

@@ -120,7 +120,7 @@ def profile(w, d, z, cut, sx=0, sy=0):
     ]
 
 
-def building(b, seed, spec, p, *, yaw=0, typ=0, depth=0):
+def building(b, seed, spec, p, *, yaw=0, typ=0, depth=0, quiet=None):
     r = Random(seed)
     x, y, w, d, h = spec
     origin = V((x, y, 0))
@@ -134,6 +134,15 @@ def building(b, seed, spec, p, *, yaw=0, typ=0, depth=0):
     tint = r.choice(tones[:4] + tones[9:] if stone else tones[4:9])
     side_tint = r.choice(tones[0:4] if stone else tones[5:9])
     roof = r.choice(roofs)
+    if quiet is not None:
+        cool, warm, dark, tenants = quiet
+        tint = cool[(seed // 17 + typ) % len(cool)]
+        side_tint = (
+            warm[(seed // 29 + typ) % len(warm)]
+            if seed % 7 in (0, 2, 3, 6)
+            else cool[(seed + 1) % len(cool)]
+        )
+        glazing = tuple(cool) + (dark,)
     top = (
         min(h * 0.235, r.uniform(4.9, 10.6))
         if typ in (0, 3, 5)
@@ -287,6 +296,21 @@ def building(b, seed, spec, p, *, yaw=0, typ=0, depth=0):
                     occupied = (pattern and draw < 0.58) or (draw < 0.045 and i % 8 != 7)
                     if depth > 0:
                         occupied = occupied and r.random() > (0.33 if depth == 1 else 0.48)
+                    if quiet is not None:
+                        # An occupied lease is a contiguous room run across
+                        # adjacent bays with quiet buildings between it. The
+                        # dark facade stays dark, not one random light per floor.
+                        group = suite // (2 + (seed % 3 == 0))
+                        floor_group = (i + seed % 3) // 3
+                        lease = (
+                            seed * 47 + side * 67 + rank * 79 + floor_group * 137 + group * 61 + 157
+                        ) % 119
+                        occupied = (
+                            lease < (10 if seed % 5 else 17)
+                            and i % 3 != ((seed + side + group) % 3)
+                            and (suite + phase) % 7 != 0
+                        )
+                        override = tenants[(seed + group * 11 + floor_group * 17) % len(tenants)]
                     mb = override if occupied else utility if (i + suite) % 4 else dark
                     tall = (0.58 if not stone else 0.50) * stride * r.uniform(0.91, 1.06)
                     off = stride * (0.18 if not stone else 0.24)
@@ -324,6 +348,7 @@ def building(b, seed, spec, p, *, yaw=0, typ=0, depth=0):
                     and side in (0, 2)
                     and typ in (2, 5, 6)
                     and (phase + i) % 3
+                    and (quiet is None or seed % 5 == 0)
                 ):
                     pane(
                         0.065,
@@ -333,11 +358,17 @@ def building(b, seed, spec, p, *, yaw=0, typ=0, depth=0):
                         feature[(seed + i) % len(feature)],
                         0.078,
                     )
-            if depth == 0 and typ in (2, 6, 7) and side in (0, 2) and (seed + side) % 4 == 1:
+            if (
+                depth == 0
+                and typ in (2, 6, 7)
+                and side in (0, 2)
+                and (seed + side) % 4 == 1
+                and quiet is None
+            ):
                 pane(0.031, 0.04, lo + 0.72, hi - 0.5, feature[(seed + 2) % len(feature)], 0.083)
 
 
-def neighbourhood(b, specs, bank, *, depth=0, seed=17):
+def neighbourhood(b, specs, bank, *, depth=0, seed=17, quiet=None):
     pals = [palette(bank, j) for j in range(3)]
     rng = Random(seed)
     for idx, spec in enumerate(specs):
@@ -350,10 +381,12 @@ def neighbourhood(b, specs, bank, *, depth=0, seed=17):
         z = depth
         if depth == 1 and idx > max(5, len(specs) * 0.46):
             z = 2
-        building(b, rng.randrange(1000000), spec, pals[z], yaw=yaw, typ=typ, depth=z)
+        building(b, rng.randrange(1000000), spec, pals[z], yaw=yaw, typ=typ, depth=z, quiet=quiet)
 
 
-def district(root, towers, distant=False, bank="pudong"):
+def district(root, towers, distant=False, bank="pudong", *, quiet=None):
     b = Batch(f"{bank} · independent block walls, living bays and crown families", root)
-    neighbourhood(b, towers, bank, depth=1 if distant else 0, seed=42312 if distant else 17203)
+    neighbourhood(
+        b, towers, bank, depth=1 if distant else 0, seed=42312 if distant else 17203, quiet=quiet
+    )
     return b.build()

@@ -202,12 +202,13 @@ def tree(
     wind=True,
     colors=("294635", "4A6838", "5F7641", "81904A", "979D58"),
     slender=False,
+    bark_override=None,
 ):
     """Plane tree with buttressed roots, spotted, flaking bark and independent branch tips."""
     rng = Random(seed)
     root = pivot(f"Plane_{seed}", parent, at)
     trunk = Batch(f"Plane {seed} · divided trunk and root flare", root)
-    bark = surface("Platanus_Bark", "968967", "bark", contrast=0.83)
+    bark = bark_override or surface("Platanus_Bark", "968967", "bark", contrast=0.83)
     palette = [leaf_material(c) for c in colors]
     r = height * (0.017 if slender else 0.027)
     joint = V((rng.uniform(-0.09, 0.09), rng.uniform(-0.062, 0.062), 0.489)) * height
@@ -220,12 +221,73 @@ def tree(
             bark,
             9 if near else 7,
         )
-    trunk.path(
-        [(0, 0, -0.08), (0, 0, 0.044), joint * 0.17, joint * 0.52, joint * 0.81, joint],
-        (r * 1.54, r * 1.39, r * 1.036, r * 0.94, r * 0.858, r * 0.74),
-        bark,
-        18 if near else 13,
-    )
+    if bark_override is None:
+        trunk.path(
+            [(0, 0, -0.08), (0, 0, 0.044), joint * 0.17, joint * 0.52, joint * 0.81, joint],
+            (r * 1.54, r * 1.39, r * 1.036, r * 0.94, r * 0.858, r * 0.74),
+            bark,
+            18 if near else 13,
+        )
+    else:
+        from math import exp
+        from mathutils.noise import noise as noise3
+
+        rings = []
+        groove_faces = []
+        fissure = surface(
+            "Plane bark · cold shaded split interior", "383735", "bark", 0.94, contrast=0.71
+        )
+        edge = surface("Plane bark · cold flaking inner bark", "59564F", "bark", 0.89, contrast=0.81)
+        count = 104 if near else 48
+        nz = 88 if near else 36
+        for iz in range(nz + 1):
+            u = iz / nz
+            z = -0.055 + (joint.z + 0.061) * u
+            xy = joint.copy()
+            xy.z = 0
+            xy *= u**1.35
+            taper = r * (1.04 - 0.30 * u + 0.51 * exp(-u * 19))
+            row = []
+            sinks = []
+            for j in range(count):
+                a = tau * j / count
+                split = 11 * a - 2.61 * sin(z * 1.23 + a * 0.57) + 1.85 * sin(z * 2.97 + a * 2.29)
+                groove = (0.5 + 0.5 * cos(split)) ** 8
+                fine = (0.5 + 0.5 * cos(29 * a + 2.76 * sin(a * 3.1 + z * 1.21) - z * 0.53)) ** 12
+                dry = (0.5 + 0.5 * cos(43 * a - z * 1.69 + 0.69 * sin(6.3 * a - z * 7.72))) ** 8
+                cracks = noise3(V((7.62 * cos(a), 7.62 * sin(a), z * 5.41 + seed * 0.2)))
+                breaks = 0.39 + 0.61 * sin(z * 3.57 + a * 5.29) ** 2
+                thick = taper * (
+                    1
+                    - 0.139 * groove * breaks
+                    - 0.047 * fine
+                    - 0.037 * dry
+                    + 0.11 * cracks
+                    + 0.061 * sin(3 * a + z * 0.99)
+                    + 0.056 * sin(a * 7 - 0.93 * z)
+                    + 0.024 * sin(18 * a + z * 3.52)
+                )
+                row.append(xy + V((thick * cos(a), thick * sin(a), z)))
+                chips = noise3(V((10.92 * cos(a), 8.34 * sin(a), z * 9.17 + seed * 0.24)))
+                # Bark exposes random short seam segments, not a fixed stripe
+                # climbing from root to branch. The underlying mesh still dips.
+                worn = 0.63 + 0.37 * sin(z * 5.41 + a * 4.58 + 1.83 * chips) ** 2
+                sinks.append(max(groove * breaks, fine * 0.52, dry * 0.42) * worn)
+            rings.append(row)
+            groove_faces.append(sinks)
+        start = len(trunk.faces)
+        trunk.rings(rings, bark, cap=True)
+        cavity = trunk.slots.setdefault(fissure, len(trunk.slots))
+        flank = trunk.slots.setdefault(edge, len(trunk.slots))
+        for z in range(nz):
+            for a in range(count):
+                z2, a2 = z + 1, (a + 1) % count
+                v0, v1 = groove_faces[z], groove_faces[z2]
+                dark = (v0[a] + v0[a2] + v1[a] + v1[a2]) * 0.25
+                if dark > 0.49:
+                    trunk.colors[start + z * count + a] = cavity
+                elif dark > 0.422:
+                    trunk.colors[start + z * count + a] = flank
     branch_count = 7 if near else 6
     for i in range(branch_count):
         a = tau * (i / branch_count) + rng.uniform(-0.29, 0.27)
@@ -234,7 +296,12 @@ def tree(
         p1 = start + side * crown * rng.uniform(0.22, 0.48) + Z * height * rng.uniform(0.08, 0.19)
         top = p1 + side * crown * rng.uniform(0.37, 0.51) + Z * height * rng.uniform(0.15, 0.246)
         chain = cubic(start, start.lerp(p1, 0.57) + Z * 0.14, p1, top, 12)
-        trunk.path(chain, [r * (0.55 * (1 - t / 13) ** 1.28 + 0.027) for t in range(13)], bark, 9)
+        trunk.path(
+            chain,
+            [r * (0.55 * (1 - t / 13) ** 1.28 + 0.027) for t in range(13)],
+            bark,
+            9,
+        )
         anchor = chain[7]
         branch = pivot("Fine twigs · %s.%s" % (seed, i), root, anchor)
         wood = Batch("Tapered branches · %s.%s" % (seed, i), branch)
